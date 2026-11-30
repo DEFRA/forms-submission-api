@@ -753,6 +753,116 @@ F2B-JFE-WA9,24/06/2026,draft,Yes,English,,,,,`
     })
   })
 
+  describe('generateSubmissionsFile with an answer that cannot be formatted', () => {
+    const formId = '688131eeff67f889d52c66cc'
+
+    /**
+     * @param {unknown[]} submissions
+     * @param {Record<string, FormDefinition>} versions
+     */
+    function mockData(submissions, versions) {
+      jest.mocked(getFormMetadataById).mockResolvedValue(
+        /** @type {FormMetadata}  */ ({
+          title: 'My form',
+          notificationEmail: 'enrique.chase@defra.gov.uk'
+        })
+      )
+
+      const mockAsyncIterator = {
+        [Symbol.asyncIterator]: function* () {
+          for (const submission of submissions) {
+            yield submission
+          }
+        }
+      }
+
+      // @ts-expect-error - resolves to an async iterator like FindCursor<FormSubmissionDocument>
+      jest.mocked(getSubmissionRecords).mockReturnValueOnce(mockAsyncIterator)
+      jest
+        .mocked(getFormDefinitionVersion)
+        .mockImplementation((id, versionNumber) =>
+          Promise.resolve(versions[String(versionNumber)])
+        )
+      jest
+        .mocked(getFormDefinition)
+        .mockImplementation(() => Promise.resolve(versions['43']))
+    }
+
+    /**
+     * Changes a question's type in a definition, keeping its name - as the designer does
+     * @param {FormDefinition} definition
+     * @param {string} name
+     * @param {ComponentType} type
+     */
+    function changeQuestionType(definition, name, type) {
+      for (const page of definition.pages) {
+        for (const component of 'components' in page
+          ? (page.components ?? [])
+          : []) {
+          if ('name' in component && component.name === name) {
+            Object.assign(component, { type, options: {} })
+          }
+        }
+      }
+    }
+
+    /** @returns {Record<string, FormDefinition>} */
+    function cloneVersions() {
+      return structuredClone(
+        /** @type {Record<string, FormDefinition>} */ (
+          /** @type {unknown} */ (formVersions)
+        )
+      )
+    }
+
+    test('should log the record and field when a stored answer does not match the question type', async () => {
+      const versions = cloneVersions()
+      // "Easter egg" (qHKjBt) was a text question, changed to a date question
+      changeQuestionType(versions['43'], 'qHKjBt', ComponentType.DatePartsField)
+      mockData(structuredClone(formSubmissions), versions)
+
+      await expect(generateFormSubmissionsFile(formId)).rejects.toThrow(
+        RangeError
+      )
+
+      expect(logger.error).toHaveBeenCalledTimes(1)
+      const [err, message] = jest.mocked(logger.error).mock.calls[0]
+      expect(err).toBeInstanceOf(RangeError)
+      expect(message).toBe(
+        `[generateSubmissionsFile] Failed to format answer: formId=${formId} submissionRef=8C2-7E8-189 ` +
+          'submittedAt=2025-12-02T11:24:38.324Z status=draft recordFormVersion=43 ' +
+          'field=qHKjBt componentType=DatePartsField repeaterIndex=- valueShape=string(length=9)'
+      )
+      expect(message).not.toContain('Chocolate')
+    })
+
+    test('should log the repeater index and value shape for a repeater answer', async () => {
+      const submissions = /** @type {any[]} */ (
+        structuredClone(formSubmissions)
+      )
+      submissions[0].meta.versionMetadata = undefined
+      submissions[0].data.repeaters.WVAjEz = [
+        { mpDPsu: { day: 1, month: 2, year: 2024 } },
+        { mpDPsu: { month: 2, year: 2024 } }
+      ]
+      const versions = cloneVersions()
+      // Version 43 (also the "latest") has the date repeater page
+      mockData(submissions, versions)
+
+      await expect(generateFormSubmissionsFile(formId)).rejects.toThrow(
+        RangeError
+      )
+
+      expect(logger.error).toHaveBeenCalledWith(
+        expect.any(RangeError),
+        expect.stringContaining(
+          'recordFormVersion=none (latest definition used) field=mpDPsu componentType=DatePartsField ' +
+            'repeaterIndex=1 valueShape=object{month:number,year:number}'
+        )
+      )
+    })
+  })
+
   describe('truncateCellValue', () => {
     const formId = '688131eeff67f889d52c66cc'
 

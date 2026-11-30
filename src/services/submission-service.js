@@ -275,6 +275,65 @@ export function getValue(data, key, component, translator) {
 }
 
 /**
+ * Describes the shape of a stored answer without its content, as answers can hold personal data
+ * @param {unknown} value - the stored answer
+ * @returns {string}
+ */
+function describeValueShape(value) {
+  if (value === null) {
+    return 'null'
+  }
+  if (Array.isArray(value)) {
+    return `array(${value.length})`
+  }
+  if (typeof value === 'string') {
+    return `string(length=${value.length})`
+  }
+  if (typeof value === 'object') {
+    const keys = Object.entries(value).map(([k, v]) => `${k}:${typeof v}`)
+    return `object{${keys.join(',')}}`
+  }
+  return typeof value
+}
+
+/**
+ * Gets the cell value for a record, logging which record and field failed if the answer can't be formatted
+ * @param {Record<string, any>} data - the answers data
+ * @param {string} key - the component key (name)
+ * @param {Field} component - the form component
+ * @param {Translator} translator - the translator for the appropriate language
+ * @param {WithId<FormSubmissionDocument>} record - the submission record
+ * @param {number} [repeaterIndex] - the repeater item index, for repeater answers
+ * @returns {CellValue}
+ */
+function getValueForRecord(
+  data,
+  key,
+  component,
+  translator,
+  record,
+  repeaterIndex
+) {
+  try {
+    return getValue(data, key, component, translator)
+  } catch (err) {
+    const { versionNumber, submissionRef, submissionDate, status } =
+      extractMeta(record)
+
+    logger.error(
+      err,
+      `[generateSubmissionsFile] Failed to format answer: formId=${record.meta.formId} ` +
+        `submissionRef=${submissionRef} submittedAt=${submissionDate.toISOString()} status=${status} ` +
+        `recordFormVersion=${versionNumber ?? 'none (latest definition used)'} ` +
+        `field=${component.name} componentType=${component.type} ` +
+        `repeaterIndex=${repeaterIndex ?? '-'} valueShape=${describeValueShape(data[key])}`
+    )
+
+    throw err
+  }
+}
+
+/**
  * Adds component and column header to the maps
  * @param {SpreadsheetContext} context - the context for spreadsheet generation
  * @param {Field} component - the form component
@@ -469,7 +528,14 @@ function addFormComponentCellsToRow(formModel, row, context, record, options) {
             `${componentValue} link`
           )
         } else {
-          const value = getValue(items[index], key, component, translator)
+          const value = getValueForRecord(
+            items[index],
+            key,
+            component,
+            translator,
+            record,
+            index
+          )
 
           addCellToRow(row, componentKey, value, options)
           addHeader(context, component, componentKey, componentValue)
@@ -500,7 +566,13 @@ function addFormComponentCellsToRow(formModel, row, context, record, options) {
         `${component.label} link`
       )
     } else {
-      const value = getValue(record.data.main, key, component, translator)
+      const value = getValueForRecord(
+        record.data.main,
+        key,
+        component,
+        translator,
+        record
+      )
 
       addCellToRow(row, component.name, value, options)
       addHeader(context, component)
