@@ -1,8 +1,10 @@
 import { FormStatus } from '@defra/forms-engine-plugin/types'
+import Boom from '@hapi/boom'
 import { StatusCodes } from 'http-status-codes'
 
 import {
   getFormDefinition,
+  getFormDefinitionIfExists,
   getFormDefinitionVersion,
   getFormMetadata,
   getFormMetadataById
@@ -127,6 +129,75 @@ describe('Forms service', () => {
       expect(getJson).toHaveBeenCalledWith(
         new URL(`/forms/${metadata.id}/definition`, MANAGER_URL)
       )
+    })
+  })
+
+  describe('getFormDefinitionIfExists', () => {
+    it('returns the definition when the form exists (draft)', async () => {
+      jest.mocked(getJson).mockResolvedValue({
+        response: /** @type {IncomingMessage} */ ({
+          statusCode: StatusCodes.OK
+        }),
+        body: definition
+      })
+
+      await expect(
+        getFormDefinitionIfExists(metadata.id, FormStatus.Draft)
+      ).resolves.toEqual(definition)
+
+      expect(getJson).toHaveBeenCalledWith(
+        new URL(`/forms/${metadata.id}/definition/draft`, MANAGER_URL)
+      )
+    })
+
+    it('returns the definition when the form exists (live)', async () => {
+      jest.mocked(getJson).mockResolvedValue({
+        response: /** @type {IncomingMessage} */ ({
+          statusCode: StatusCodes.OK
+        }),
+        body: definition
+      })
+
+      await expect(
+        getFormDefinitionIfExists(metadata.id, FormStatus.Live)
+      ).resolves.toEqual(definition)
+
+      expect(getJson).toHaveBeenCalledWith(
+        new URL(`/forms/${metadata.id}/definition`, MANAGER_URL)
+      )
+    })
+
+    it('returns undefined when the form manager responds with not found', async () => {
+      // As thrown by the http service for a 404 response
+      jest.mocked(getJson).mockRejectedValue(
+        Boom.boomify(new Error('HTTP status code 404'), {
+          statusCode: StatusCodes.NOT_FOUND
+        })
+      )
+
+      await expect(
+        getFormDefinitionIfExists(metadata.id, FormStatus.Live)
+      ).resolves.toBeUndefined()
+    })
+
+    it('rethrows other error responses', async () => {
+      const error = Boom.boomify(new Error('HTTP status code 500'), {
+        statusCode: StatusCodes.INTERNAL_SERVER_ERROR
+      })
+      jest.mocked(getJson).mockRejectedValue(error)
+
+      await expect(
+        getFormDefinitionIfExists(metadata.id, FormStatus.Live)
+      ).rejects.toBe(error)
+    })
+
+    it('rethrows errors that are not http errors', async () => {
+      const error = new Error('Connection refused')
+      jest.mocked(getJson).mockRejectedValue(error)
+
+      await expect(
+        getFormDefinitionIfExists(metadata.id, FormStatus.Draft)
+      ).rejects.toBe(error)
     })
   })
 
