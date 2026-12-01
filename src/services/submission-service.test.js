@@ -863,6 +863,118 @@ F2B-JFE-WA9,24/06/2026,draft,Yes,English,,,,,`
         )
       )
     })
+    describe('in diagnostics mode', () => {
+      test('should log and count the failed rows without throwing, saving or emailing a file', async () => {
+        const versions = cloneVersions()
+        // Fails for the 5 records on version 43 or with no version (latest definition used)
+        changeQuestionType(
+          versions['43'],
+          'qHKjBt',
+          ComponentType.DatePartsField
+        )
+        mockData(structuredClone(formSubmissions), versions)
+
+        const result = await generateFormSubmissionsFile(formId, {
+          diagnosticsOnly: true
+        })
+
+        expect(result).toEqual({
+          totalRows: 9,
+          failedRows: 5,
+          missingFormVersion: 1
+        })
+        expect(createSubmissionXlsxFile).not.toHaveBeenCalled()
+        expect(sendNotification).not.toHaveBeenCalled()
+
+        // The detailed answer error, plus a summary warning, for each failed row
+        expect(logger.error).toHaveBeenCalledTimes(5)
+        expect(logger.warn).toHaveBeenCalledWith(
+          expect.stringContaining('[submissionsDiagnostics] Row failed')
+        )
+        expect(
+          jest
+            .mocked(logger.warn)
+            .mock.calls.filter(([message]) =>
+              String(message).includes('Row failed')
+            )
+        ).toHaveLength(5)
+        expect(logger.warn).toHaveBeenCalledWith(
+          `[submissionsDiagnostics] Row failed: formId=${formId} _id=692ecd66e0a12b4afa8d5946 ` +
+            'submissionRef=8C2-7E8-189 error=Invalid time value'
+        )
+        expect(logger.info).toHaveBeenCalledWith(
+          `[submissionsDiagnostics] Form ${formId} complete: failedRows=5 totalRows=9 missingFormVersion=1`
+        )
+      })
+
+      test('should count rows that fail for reasons other than formatting an answer', async () => {
+        mockData(structuredClone(formSubmissions), cloneVersions())
+        jest
+          .mocked(getFormDefinitionVersion)
+          .mockRejectedValue(new Error('Version not found'))
+
+        const result = await generateFormSubmissionsFile(formId, {
+          diagnosticsOnly: true
+        })
+
+        // Only the record with no version uses the latest definition and succeeds
+        expect(result).toEqual({
+          totalRows: 9,
+          failedRows: 8,
+          missingFormVersion: 1
+        })
+        expect(logger.warn).toHaveBeenCalledWith(
+          expect.stringContaining(
+            'submissionRef=8C2-7E8-189 error=Version not found'
+          )
+        )
+      })
+
+      test('should not need a notification email', async () => {
+        mockData(structuredClone(formSubmissions), cloneVersions())
+        jest
+          .mocked(getFormMetadataById)
+          .mockResolvedValue(/** @type {FormMetadata} */ ({ title: 'My form' }))
+
+        const result = await generateFormSubmissionsFile(formId, {
+          diagnosticsOnly: true
+        })
+
+        expect(result).toEqual({
+          totalRows: 9,
+          failedRows: 0,
+          missingFormVersion: 1
+        })
+      })
+
+      test('should log the rows that have no form version', async () => {
+        mockData(structuredClone(formSubmissions), cloneVersions())
+
+        await generateFormSubmissionsFile(formId, { diagnosticsOnly: true })
+
+        expect(logger.warn).toHaveBeenCalledTimes(1)
+        expect(logger.warn).toHaveBeenCalledWith(
+          `[submissionsDiagnostics] Row has no form version: formId=${formId} _id=68d47513dd08e01177b2a9c4 ` +
+            'submissionRef=365-DFR-C67 error=Missing form version in submission metadata'
+        )
+      })
+
+      test('should not count or log missing form versions when generating the file', async () => {
+        mockData(structuredClone(formSubmissions), cloneVersions())
+        jest.mocked(createSubmissionXlsxFile).mockResolvedValueOnce({
+          fileId: 'fc2f96e0-ed20-4e31-81a4-5a4a841aa9a5'
+        })
+
+        const result = await generateFormSubmissionsFile(formId)
+
+        expect(result).toEqual({
+          fileId: 'fc2f96e0-ed20-4e31-81a4-5a4a841aa9a5'
+        })
+        expect(logger.warn).not.toHaveBeenCalledWith(
+          expect.stringContaining('Row has no form version')
+        )
+      })
+    })
   })
 
   describe('truncateCellValue', () => {

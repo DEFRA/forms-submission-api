@@ -2,6 +2,7 @@ import { FormModel } from '@defra/forms-engine-plugin/engine/models/FormModel.js
 import {
   ComponentType,
   FORM_ACTION_COPY,
+  getErrorMessage,
   hasRepeater,
   isAllowCopyEnabled,
   replaceCustomControllers
@@ -34,6 +35,16 @@ import { createSubmissionXlsxFile } from '~/src/services/service-helpers.js'
  * @property {Set<string>} [removeColumns] - remove these columns from spreadsheet
  * @property {boolean} [isFeedbackForm] - true if this is a feedback form
  * @property {boolean} [isCopyActionEnabled] - true if this is a copy-enabled form
+ * @property {boolean} [diagnosticsOnly] - log and count rows that fail, without building, saving or emailing the file
+ */
+
+/**
+ * @typedef {object} SubmissionsDiagnosticsResult
+ * @property {number} totalRows - the number of rows processed
+ * @property {number} failedRows - the number of rows that failed
+ * @property {number} missingFormVersion - the number of rows with a missing form version
+ * @property {number} missingFormDefinitionLiveVersion - 1 if the live form definition has no form version, otherwise 0
+ * @property {number} missingFormDefinitionDraftVersion - 1 if the draft form definition has no form version, otherwise 0
  */
 
 /**
@@ -122,9 +133,15 @@ const MAX_BMP_CODE_POINT = 0xffff
 /**
  * Generate a form submission file for a form id
  * @param {string} formId - the form id
+ * @param {SpreadsheetOptions} [options] - spreadsheet options
  */
-export async function generateFormSubmissionsFile(formId) {
+export async function generateFormSubmissionsFile(formId, options) {
   const metadata = await getFormMetadataById(formId)
+
+  if (options?.diagnosticsOnly) {
+    // No file is emailed, so the notification email isn't needed
+    return generateSubmissionsFile(formId, '', metadata.title, options)
+  }
 
   if (!metadata.notificationEmail) {
     throw new Error(`Missing notification email for form id ${formId}`)
@@ -724,7 +741,11 @@ export async function generateSubmissionsFile(
   const caches = createCaches()
   const { components, headers, rows } = caches
   const context = { caches, options }
+  const diagnosticsOnly = options?.diagnosticsOnly ?? false
   let isCopyActionEnabled = options?.isCopyActionEnabled ?? false
+  let totalRows = 0
+  let failedRows = 0
+  let missingFormVersion = 0
 
   for await (const record of getSubmissionRecords(formId, options?.filter)) {
     const recordFormId = record.data.main.formId
@@ -736,28 +757,64 @@ export async function generateSubmissionsFile(
       // Exclude feedback submissions where the form no longer exists
       continue
     }
+    if (
+      diagnosticsOnly &&
+      record.meta.versionMetadata?.versionNumber === undefined
+    ) {
+      missingFormVersion++
+      logger.warn(
+        `[submissionsDiagnostics] Row has no form version: formId=${formId} _id=${String(record._id)} ` +
+          `submissionRef=${record.meta.referenceNumber} error=Missing form version in submission metadata`
+      )
+    }
+
+    totalRows++
 
     /** @type {Map<string, CellValue >} */
     const row = new Map()
-    const { formModel } = await addFirstCellsToRow(
-      formId,
-      row,
-      context,
-      record,
-      options
+
+    try {
+      const { formModel } = await addFirstCellsToRow(
+        formId,
+        row,
+        context,
+        record,
+        options
+      )
+      if (isAllowCopyEnabled(/** @type {FormDefinition} */ (formModel?.def))) {
+        isCopyActionEnabled = true
+      }
+
+      addCellToRow(row, SUBMISSION_FORM_NAME, formNameFromId, options)
+      if (formModel) {
+        addFormComponentCellsToRow(formModel, row, context, record, options)
+      }
+      addPaymentCellsToRow(row, caches, record, options)
+      addUserConfirmationEmailCellToRow(row, record, options)
+    } catch (err) {
+      if (!diagnosticsOnly) {
+        throw err
+      }
+
+      failedRows++
+      logger.warn(
+        `[submissionsDiagnostics] Row failed: formId=${formId} _id=${String(record._id)} ` +
+          `submissionRef=${record.meta.referenceNumber} error=${getErrorMessage(err)}`
+      )
+      continue
+    }
+
+    if (!diagnosticsOnly) {
+      rows.push(row)
+    }
+  }
+
+  if (diagnosticsOnly) {
+    logger.info(
+      `[submissionsDiagnostics] Form ${formId} complete: failedRows=${failedRows} totalRows=${totalRows} missingFormVersion=${missingFormVersion}`
     )
-    if (isAllowCopyEnabled(/** @type {FormDefinition} */ (formModel?.def))) {
-      isCopyActionEnabled = true
-    }
 
-    addCellToRow(row, SUBMISSION_FORM_NAME, formNameFromId, options)
-    if (formModel) {
-      addFormComponentCellsToRow(formModel, row, context, record, options)
-    }
-    addPaymentCellsToRow(row, caches, record, options)
-    addUserConfirmationEmailCellToRow(row, record, options)
-
-    rows.push(row)
+    return { totalRows, failedRows, missingFormVersion }
   }
 
   addUserConfirmationEmailHeader(caches, options)

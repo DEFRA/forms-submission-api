@@ -80,6 +80,10 @@
  */
 
 /**
+ * @typedef {{ Params: { formId: string }}} GenerateSubmissionsDiagnostics
+ */
+
+/**
  * @typedef {{ Params: { referenceNumber: string }}} GetSubmissionByReference
  * @typedef {{ Query: { prefix?: string }}} GenerateReferenceNumber
  * @typedef {{ Params: { dlq: string }, Query: { visibilityTimeout?: number, waitTimeSeconds?: number }}} DeadLetterQueueRequest
