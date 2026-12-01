@@ -16,6 +16,7 @@ import {
   MAX_CELL_TEXT_LENGTH,
   TRUNCATED_CELL_PREFIX,
   coerceDataValue,
+  describeValueShape,
   generateFeedbackSubmissionsFileForAll,
   generateFeedbackSubmissionsFileForForm,
   generateFormSubmissionsFile,
@@ -829,9 +830,10 @@ F2B-JFE-WA9,24/06/2026,draft,Yes,English,,,,,`
       const [err, message] = jest.mocked(logger.error).mock.calls[0]
       expect(err).toBeInstanceOf(RangeError)
       expect(message).toBe(
-        `[generateSubmissionsFile] Failed to format answer: formId=${formId} submissionRef=8C2-7E8-189 ` +
-          'submittedAt=2025-12-02T11:24:38.324Z status=draft recordFormVersion=43 ' +
-          'field=qHKjBt componentType=DatePartsField repeaterIndex=- valueShape=string(length=9)'
+        `[generateSubmissionsFile] Failed to format answer: formId=${formId} _id=692ecd66e0a12b4afa8d5946 ` +
+          'submissionRef=8C2-7E8-189 submittedAt=2025-12-02T11:24:38.324Z status=draft recordFormVersion=43 ' +
+          'field=qHKjBt title=What easter egg do you want? componentType=DatePartsField ' +
+          'repeaterIndex=- valueShape=string(length=9)'
       )
       expect(message).not.toContain('Chocolate')
     })
@@ -856,7 +858,7 @@ F2B-JFE-WA9,24/06/2026,draft,Yes,English,,,,,`
       expect(logger.error).toHaveBeenCalledWith(
         expect.any(RangeError),
         expect.stringContaining(
-          'recordFormVersion=none (latest definition used) field=mpDPsu componentType=DatePartsField ' +
+          "recordFormVersion=none (latest definition used) field=mpDPsu title=What's your date of birth componentType=DatePartsField " +
             'repeaterIndex=1 valueShape=object{month:number,year:number}'
         )
       )
@@ -947,6 +949,50 @@ F2B-JFE-WA9,24/06/2026,draft,Yes,English,,,,,`
       })
       expect(typeof res).toBe('string')
       expect(res).toEqual(expectedString)
+    })
+  })
+
+  describe('describeValueShape', () => {
+    test('should describe null', () => {
+      expect(describeValueShape(null)).toBe('null')
+    })
+
+    test('should describe an array by its length only', () => {
+      expect(describeValueShape([])).toBe('array(0)')
+      expect(describeValueShape(['a', 'b', 'c'])).toBe('array(3)')
+    })
+
+    test('should describe a string by its length without its content', () => {
+      const result = describeValueShape('secret personal data')
+      expect(result).toBe('string(length=20)')
+      expect(result).not.toContain('secret')
+    })
+
+    test('should describe an object by its keys and value types without its values', () => {
+      const result = describeValueShape({
+        day: 1,
+        month: '02',
+        nested: { a: 1 },
+        flag: true,
+        missing: undefined,
+        empty: null
+      })
+      expect(result).toBe(
+        'object{day:number,month:string,nested:object,flag:boolean,missing:undefined,empty:object}'
+      )
+      expect(result).not.toContain('02')
+    })
+
+    test('should describe an empty object', () => {
+      expect(describeValueShape({})).toBe('object{}')
+    })
+
+    test.each([
+      [undefined, 'undefined'],
+      [42, 'number'],
+      [true, 'boolean']
+    ])('should describe a primitive %p as %s', (value, expected) => {
+      expect(describeValueShape(value)).toBe(expected)
     })
   })
 

@@ -279,7 +279,7 @@ export function getValue(data, key, component, translator) {
  * @param {unknown} value - the stored answer
  * @returns {string}
  */
-function describeValueShape(value) {
+export function describeValueShape(value) {
   if (value === null) {
     return 'null'
   }
@@ -323,9 +323,10 @@ function getValueForRecord(
     logger.error(
       err,
       `[generateSubmissionsFile] Failed to format answer: formId=${record.meta.formId} ` +
+        `_id=${String(record._id)} ` +
         `submissionRef=${submissionRef} submittedAt=${submissionDate.toISOString()} status=${status} ` +
         `recordFormVersion=${versionNumber ?? 'none (latest definition used)'} ` +
-        `field=${component.name} componentType=${component.type} ` +
+        `field=${component.name} title=${component.title} componentType=${component.type} ` +
         `repeaterIndex=${repeaterIndex ?? '-'} valueShape=${describeValueShape(data[key])}`
     )
 
