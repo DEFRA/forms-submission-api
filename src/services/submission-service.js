@@ -42,9 +42,9 @@ import { createSubmissionXlsxFile } from '~/src/services/service-helpers.js'
  * @typedef {object} SubmissionsDiagnosticsResult
  * @property {number} totalRows - the number of rows processed
  * @property {number} failedRows - the number of rows that failed
- * @property {number} missingFormVersion - the number of rows with a missing form version
- * @property {number} missingFormDefinitionLiveVersion - 1 if the live form definition has no form version, otherwise 0
- * @property {number} missingFormDefinitionDraftVersion - 1 if the draft form definition has no form version, otherwise 0
+ * @property {boolean} missingFormVersion - the number of rows with a missing form version
+ * @property {boolean} missingFormDefinitionLiveVersion - 1 if the live form definition has no form version, otherwise 0
+ * @property {boolean} missingFormDefinitionDraftVersion - 1 if the draft form definition has no form version, otherwise 0
  */
 
 /**
@@ -806,7 +806,7 @@ function logRowDiagnostic(summary, formId, record, error) {
 async function diagnoseSubmissionRows(formId, context) {
   let totalRows = 0
   let failedRows = 0
-  let missingFormVersion = 0
+  let missingFormVersion = false
 
   for await (const { record, formName } of getNamedSubmissionRecords(
     formId,
@@ -815,7 +815,7 @@ async function diagnoseSubmissionRows(formId, context) {
     totalRows++
 
     if (record.meta.versionMetadata?.versionNumber === undefined) {
-      missingFormVersion++
+      missingFormVersion = true
       logRowDiagnostic(
         'Row has no form version',
         formId,

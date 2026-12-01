@@ -44,7 +44,7 @@ function mockDefinitions(draft, live) {
     )
 }
 
-const rowCounts = { totalRows: 9, failedRows: 2, missingFormVersion: 1 }
+const rowCounts = { totalRows: 9, failedRows: 2, missingFormVersion: true }
 
 describe('generateSubmissionsDiagnostics', () => {
   test('should return the row counts when both definitions have a form version', async () => {
@@ -66,13 +66,13 @@ describe('generateSubmissionsDiagnostics', () => {
     })
     expect(result).toEqual({
       ...rowCounts,
-      missingFormDefinitionDraftVersion: 0,
-      missingFormDefinitionLiveVersion: 0
+      missingFormDefinitionDraftVersion: false,
+      missingFormDefinitionLiveVersion: false
     })
     expect(logger.warn).not.toHaveBeenCalled()
     expect(logger.info).toHaveBeenCalledWith(
       `[submissionsDiagnostics] Complete: form ${FORM_ID}: failedRows=2 totalRows=9 ` +
-        'missingFormVersion=1 missingFormDefinitionDraftVersion=0 missingFormDefinitionLiveVersion=0'
+        'missingFormVersion=true missingFormDefinitionDraftVersion=false missingFormDefinitionLiveVersion=false'
     )
   })
 
@@ -84,8 +84,8 @@ describe('generateSubmissionsDiagnostics', () => {
 
     expect(result).toEqual({
       ...rowCounts,
-      missingFormDefinitionDraftVersion: 1,
-      missingFormDefinitionLiveVersion: 1
+      missingFormDefinitionDraftVersion: true,
+      missingFormDefinitionLiveVersion: true
     })
     expect(logger.warn).toHaveBeenCalledWith(
       `[submissionsDiagnostics] Form ${FORM_ID} draft definition has no form version: error=Missing form version`
@@ -95,7 +95,7 @@ describe('generateSubmissionsDiagnostics', () => {
     )
     expect(logger.info).toHaveBeenCalledWith(
       `[submissionsDiagnostics] Complete: form ${FORM_ID}: failedRows=2 totalRows=9 ` +
-        'missingFormVersion=1 missingFormDefinitionDraftVersion=1 missingFormDefinitionLiveVersion=1'
+        'missingFormVersion=true missingFormDefinitionDraftVersion=true missingFormDefinitionLiveVersion=true'
     )
   })
 
@@ -108,8 +108,8 @@ describe('generateSubmissionsDiagnostics', () => {
 
     expect(result).toEqual({
       ...rowCounts,
-      missingFormDefinitionDraftVersion: 0,
-      missingFormDefinitionLiveVersion: 0
+      missingFormDefinitionDraftVersion: false,
+      missingFormDefinitionLiveVersion: false
     })
     expect(logger.warn).not.toHaveBeenCalled()
   })
@@ -125,9 +125,9 @@ describe('generateSubmissionsDiagnostics', () => {
     expect(result).toEqual({
       totalRows: 0,
       failedRows: 0,
-      missingFormVersion: 0,
-      missingFormDefinitionDraftVersion: 0,
-      missingFormDefinitionLiveVersion: 0
+      missingFormVersion: false,
+      missingFormDefinitionDraftVersion: false,
+      missingFormDefinitionLiveVersion: false
     })
     expect(logger.warn).toHaveBeenCalledWith(
       `[submissionsDiagnostics] Could not check form ${FORM_ID}: Form metadata not found`

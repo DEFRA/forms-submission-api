@@ -153,9 +153,9 @@ describe('Admin route', () => {
     const counts = {
       totalRows: 9,
       failedRows: 5,
-      missingFormVersion: 1,
-      missingFormDefinitionLiveVersion: 0,
-      missingFormDefinitionDraftVersion: 1
+      missingFormVersion: true,
+      missingFormDefinitionLiveVersion: false,
+      missingFormDefinitionDraftVersion: true
     }
 
     test('Testing POST /diagnostics/{formId} route returns the counts for the form', async () => {

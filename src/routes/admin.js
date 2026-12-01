@@ -138,9 +138,9 @@ export default [
           200: Joi.object({
             totalRows: Joi.number().required(),
             failedRows: Joi.number().required(),
-            missingFormVersion: Joi.number().required(),
-            missingFormDefinitionLiveVersion: Joi.number().required(),
-            missingFormDefinitionDraftVersion: Joi.number().required()
+            missingFormVersion: Joi.boolean().required(),
+            missingFormDefinitionLiveVersion: Joi.boolean().required(),
+            missingFormDefinitionDraftVersion: Joi.boolean().required()
           })
         }
       }

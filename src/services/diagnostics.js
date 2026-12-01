@@ -16,9 +16,9 @@ export async function generateSubmissionsDiagnostics(formId) {
   let counts = {
     totalRows: 0,
     failedRows: 0,
-    missingFormVersion: 0,
-    missingFormDefinitionLiveVersion: 0,
-    missingFormDefinitionDraftVersion: 0
+    missingFormVersion: false,
+    missingFormDefinitionLiveVersion: false,
+    missingFormDefinitionDraftVersion: false
   }
 
   try {
@@ -27,7 +27,7 @@ export async function generateSubmissionsDiagnostics(formId) {
       FormStatus.Draft
     )
     if (draftDefinition && !draftDefinition.metadata?.$$__formVersion) {
-      counts.missingFormDefinitionDraftVersion++
+      counts.missingFormDefinitionDraftVersion = true
       logger.warn(
         `[submissionsDiagnostics] Form ${formId} draft definition has no form version: error=Missing form version`
       )
@@ -37,7 +37,7 @@ export async function generateSubmissionsDiagnostics(formId) {
       FormStatus.Live
     )
     if (liveDefinition && !liveDefinition.metadata?.$$__formVersion) {
-      counts.missingFormDefinitionLiveVersion++
+      counts.missingFormDefinitionLiveVersion = true
       logger.warn(
         `[submissionsDiagnostics] Form ${formId} live definition has no form version: error=Missing form version`
       )

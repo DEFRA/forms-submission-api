@@ -881,7 +881,7 @@ F2B-JFE-WA9,24/06/2026,draft,Yes,English,,,,,`
         expect(result).toEqual({
           totalRows: 9,
           failedRows: 5,
-          missingFormVersion: 1
+          missingFormVersion: true
         })
         expect(createSubmissionXlsxFile).not.toHaveBeenCalled()
         expect(sendNotification).not.toHaveBeenCalled()
@@ -903,7 +903,7 @@ F2B-JFE-WA9,24/06/2026,draft,Yes,English,,,,,`
             'submissionRef=8C2-7E8-189 error=Invalid time value'
         )
         expect(logger.info).toHaveBeenCalledWith(
-          `[submissionsDiagnostics] Form ${formId} complete: failedRows=5 totalRows=9 missingFormVersion=1`
+          `[submissionsDiagnostics] Form ${formId} complete: failedRows=5 totalRows=9 missingFormVersion=true`
         )
       })
 
@@ -921,7 +921,7 @@ F2B-JFE-WA9,24/06/2026,draft,Yes,English,,,,,`
         expect(result).toEqual({
           totalRows: 9,
           failedRows: 8,
-          missingFormVersion: 1
+          missingFormVersion: true
         })
         expect(logger.warn).toHaveBeenCalledWith(
           expect.stringContaining(
@@ -943,7 +943,7 @@ F2B-JFE-WA9,24/06/2026,draft,Yes,English,,,,,`
         expect(result).toEqual({
           totalRows: 9,
           failedRows: 0,
-          missingFormVersion: 1
+          missingFormVersion: true
         })
       })
 
