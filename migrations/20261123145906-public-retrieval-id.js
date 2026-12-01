@@ -14,7 +14,7 @@ export const up = async (db) => {
     db.collection(SUBMISSIONS_COLLECTION_NAME)
   )
 
-  await submissionsColl.updateMany({}, [
+  await submissionsColl.updateMany({ publicRetrievalId: { $exists: false } }, [
     {
       $set: {
         publicRetrievalId: { $toString: '$_id' }
