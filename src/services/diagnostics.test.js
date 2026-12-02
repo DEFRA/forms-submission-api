@@ -1,12 +1,12 @@
 import { FormStatus } from '@defra/forms-engine-plugin/types'
 
 import { logger } from '~/src/helpers/logging/logger.js'
+import { getSubmissionRecords } from '~/src/repositories/submission-repository.js'
 import { generateSubmissionsDiagnostics } from '~/src/services/diagnostics.js'
 import { getFormDefinitionIfExists } from '~/src/services/forms-service.js'
-import { generateFormSubmissionsFile } from '~/src/services/submission-service.js'
 
+jest.mock('~/src/repositories/submission-repository.js')
 jest.mock('~/src/services/forms-service.js')
-jest.mock('~/src/services/submission-service.js')
 jest.mock('~/src/helpers/logging/logger.js', () => ({
   logger: {
     error: jest.fn(),
@@ -44,12 +44,56 @@ function mockDefinitions(draft, live) {
     )
 }
 
-const rowCounts = { totalRows: 9, failedRows: 2, missingFormVersion: true }
+/**
+ * Mocks the submission records cursor
+ * @param {{ referenceNumber: string, versionMetadata?: object }[]} metas - the meta of each submission
+ */
+function mockSubmissions(metas) {
+  /**
+   * Yields a record for each meta, like the database cursor
+   * @yields {{ meta: object }}
+   */
+  async function* cursor() {
+    for (const meta of metas) {
+      yield await Promise.resolve({ meta })
+    }
+  }
+
+  jest
+    .mocked(getSubmissionRecords)
+    .mockReturnValue(
+      /** @type {ReturnType<typeof getSubmissionRecords>} */ (
+        /** @type {unknown} */ (cursor())
+      )
+    )
+}
+
+/**
+ * The expected summary log message
+ * @param {number} submissions - submissions with no form version
+ * @param {boolean} draft - whether the draft definition has no form version
+ * @param {boolean} live - whether the live definition has no form version
+ */
+function summary(submissions, draft, live) {
+  return (
+    `[submissionsDiagnostics] Complete: form ${FORM_ID}: ` +
+    `missingFormVersionInSubmission=${submissions} ` +
+    `missingFormDefinitionDraftVersion=${draft} ` +
+    `missingFormDefinitionLiveVersion=${live}`
+  )
+}
 
 describe('generateSubmissionsDiagnostics', () => {
-  test('should return the row counts when both definitions have a form version', async () => {
+  beforeEach(() => {
+    jest.resetAllMocks()
     mockDefinitions(buildDefinition(true), buildDefinition(true))
-    jest.mocked(generateFormSubmissionsFile).mockResolvedValueOnce(rowCounts)
+    mockSubmissions([])
+  })
+
+  test('should report nothing missing when everything has a form version', async () => {
+    mockSubmissions([
+      { referenceNumber: 'REF-1', versionMetadata: { versionNumber: 1 } }
+    ])
 
     const result = await generateSubmissionsDiagnostics(FORM_ID)
 
@@ -61,77 +105,97 @@ describe('generateSubmissionsDiagnostics', () => {
       FORM_ID,
       FormStatus.Live
     )
-    expect(generateFormSubmissionsFile).toHaveBeenCalledWith(FORM_ID, {
-      diagnosticsOnly: true
-    })
+    expect(getSubmissionRecords).toHaveBeenCalledWith(FORM_ID)
     expect(result).toEqual({
-      ...rowCounts,
+      missingFormVersionInSubmission: 0,
       missingFormDefinitionDraftVersion: false,
       missingFormDefinitionLiveVersion: false
     })
     expect(logger.warn).not.toHaveBeenCalled()
-    expect(logger.info).toHaveBeenCalledWith(
-      `[submissionsDiagnostics] Complete: form ${FORM_ID}: failedRows=2 totalRows=9 ` +
-        'missingFormVersion=true missingFormDefinitionDraftVersion=false missingFormDefinitionLiveVersion=false'
-    )
+    expect(logger.info).toHaveBeenCalledWith(summary(0, false, false))
   })
 
-  test('should keep the definition counts alongside the row counts', async () => {
-    mockDefinitions(buildDefinition(false), buildDefinition(false))
-    jest.mocked(generateFormSubmissionsFile).mockResolvedValueOnce(rowCounts)
+  test.each([
+    { draft: false, live: true },
+    { draft: true, live: false }
+  ])(
+    'should flag only the definition with no form version (draft versioned: $draft, live versioned: $live)',
+    async ({ draft, live }) => {
+      mockDefinitions(buildDefinition(draft), buildDefinition(live))
+
+      const result = await generateSubmissionsDiagnostics(FORM_ID)
+
+      expect(result).toEqual({
+        missingFormVersionInSubmission: 0,
+        missingFormDefinitionDraftVersion: !draft,
+        missingFormDefinitionLiveVersion: !live
+      })
+      expect(logger.warn).toHaveBeenCalledTimes(1)
+      expect(logger.warn).toHaveBeenCalledWith(
+        `[submissionsDiagnostics] Form ${FORM_ID} ${draft ? 'live' : 'draft'} definition has no form version: error=Missing form version`
+      )
+      expect(logger.info).toHaveBeenCalledWith(summary(0, !draft, !live))
+    }
+  )
+
+  test('should flag a definition that has no metadata', async () => {
+    const definition = /** @type {FormDefinition} */ (
+      /** @type {unknown} */ ({})
+    )
+    mockDefinitions(definition, definition)
+
+    const result = await generateSubmissionsDiagnostics(FORM_ID)
+
+    expect(result.missingFormDefinitionDraftVersion).toBe(true)
+    expect(result.missingFormDefinitionLiveVersion).toBe(true)
+  })
+
+  test('should not flag definitions that do not exist', async () => {
+    mockDefinitions(undefined, undefined)
+
+    const result = await generateSubmissionsDiagnostics(FORM_ID)
+
+    expect(result.missingFormDefinitionDraftVersion).toBe(false)
+    expect(result.missingFormDefinitionLiveVersion).toBe(false)
+    expect(logger.warn).not.toHaveBeenCalled()
+  })
+
+  test('should count and log each submission with no form version', async () => {
+    mockSubmissions([
+      { referenceNumber: 'REF-1' },
+      { referenceNumber: 'REF-2', versionMetadata: { versionNumber: 2 } },
+      { referenceNumber: 'REF-3', versionMetadata: {} }
+    ])
+
+    const result = await generateSubmissionsDiagnostics(FORM_ID)
+
+    expect(result.missingFormVersionInSubmission).toBe(2)
+    expect(logger.warn).toHaveBeenCalledTimes(2)
+    for (const reference of ['REF-1', 'REF-3']) {
+      expect(logger.warn).toHaveBeenCalledWith(
+        `[submissionsDiagnostics] Submission of form ${FORM_ID} reference ${reference} has no form version: error=Missing form version`
+      )
+    }
+    expect(logger.info).toHaveBeenCalledWith(summary(2, false, false))
+  })
+
+  test('should log and keep the results gathered before a failure', async () => {
+    mockDefinitions(buildDefinition(false), buildDefinition(true))
+    jest.mocked(getSubmissionRecords).mockImplementation(() => {
+      throw new Error('Database unavailable')
+    })
 
     const result = await generateSubmissionsDiagnostics(FORM_ID)
 
     expect(result).toEqual({
-      ...rowCounts,
+      missingFormVersionInSubmission: 0,
       missingFormDefinitionDraftVersion: true,
-      missingFormDefinitionLiveVersion: true
-    })
-    expect(logger.warn).toHaveBeenCalledWith(
-      `[submissionsDiagnostics] Form ${FORM_ID} draft definition has no form version: error=Missing form version`
-    )
-    expect(logger.warn).toHaveBeenCalledWith(
-      `[submissionsDiagnostics] Form ${FORM_ID} live definition has no form version: error=Missing form version`
-    )
-    expect(logger.info).toHaveBeenCalledWith(
-      `[submissionsDiagnostics] Complete: form ${FORM_ID}: failedRows=2 totalRows=9 ` +
-        'missingFormVersion=true missingFormDefinitionDraftVersion=true missingFormDefinitionLiveVersion=true'
-    )
-  })
-
-  test('should not count definitions that do not exist', async () => {
-    // e.g. a form that has never been published has no live definition
-    mockDefinitions(buildDefinition(true), undefined)
-    jest.mocked(generateFormSubmissionsFile).mockResolvedValueOnce(rowCounts)
-
-    const result = await generateSubmissionsDiagnostics(FORM_ID)
-
-    expect(result).toEqual({
-      ...rowCounts,
-      missingFormDefinitionDraftVersion: false,
-      missingFormDefinitionLiveVersion: false
-    })
-    expect(logger.warn).not.toHaveBeenCalled()
-  })
-
-  test('should log and return zero counts when the form cannot be checked', async () => {
-    mockDefinitions(buildDefinition(true), buildDefinition(true))
-    jest
-      .mocked(generateFormSubmissionsFile)
-      .mockRejectedValueOnce(new Error('Form metadata not found'))
-
-    const result = await generateSubmissionsDiagnostics(FORM_ID)
-
-    expect(result).toEqual({
-      totalRows: 0,
-      failedRows: 0,
-      missingFormVersion: false,
-      missingFormDefinitionDraftVersion: false,
       missingFormDefinitionLiveVersion: false
     })
     expect(logger.warn).toHaveBeenCalledWith(
-      `[submissionsDiagnostics] Could not check form ${FORM_ID}: Form metadata not found`
+      `[submissionsDiagnostics] Could not check form ${FORM_ID}: Database unavailable`
     )
+    expect(logger.info).toHaveBeenCalledWith(summary(0, true, false))
   })
 })
 

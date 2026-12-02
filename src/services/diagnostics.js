@@ -2,8 +2,15 @@ import { FormStatus } from '@defra/forms-engine-plugin/types'
 import { getErrorMessage } from '@defra/forms-model'
 
 import { logger } from '~/src/helpers/logging/logger.js'
+import { getSubmissionRecords } from '~/src/repositories/submission-repository.js'
 import { getFormDefinitionIfExists } from '~/src/services/forms-service.js'
-import { generateFormSubmissionsFile } from '~/src/services/submission-service.js'
+
+/**
+ * @typedef {object} SubmissionsDiagnosticsResult
+ * @property {number} missingFormVersionInSubmission - the number of rows with a missing form version
+ * @property {boolean} missingFormDefinitionLiveVersion - true if the live form definition has no form version, otherwise false
+ * @property {boolean} missingFormDefinitionDraftVersion - true if the draft form definition has no form version, otherwise false
+ */
 
 /**
  * Generates diagnostic information by building the submission rows for one form,
@@ -13,10 +20,8 @@ import { generateFormSubmissionsFile } from '~/src/services/submission-service.j
  */
 export async function generateSubmissionsDiagnostics(formId) {
   /** @type {SubmissionsDiagnosticsResult} */
-  let counts = {
-    totalRows: 0,
-    failedRows: 0,
-    missingFormVersion: false,
+  const metrics = {
+    missingFormVersionInSubmission: 0,
     missingFormDefinitionLiveVersion: false,
     missingFormDefinitionDraftVersion: false
   }
@@ -27,7 +32,7 @@ export async function generateSubmissionsDiagnostics(formId) {
       FormStatus.Draft
     )
     if (draftDefinition && !draftDefinition.metadata?.$$__formVersion) {
-      counts.missingFormDefinitionDraftVersion = true
+      metrics.missingFormDefinitionDraftVersion = true
       logger.warn(
         `[submissionsDiagnostics] Form ${formId} draft definition has no form version: error=Missing form version`
       )
@@ -37,21 +42,20 @@ export async function generateSubmissionsDiagnostics(formId) {
       FormStatus.Live
     )
     if (liveDefinition && !liveDefinition.metadata?.$$__formVersion) {
-      counts.missingFormDefinitionLiveVersion = true
+      metrics.missingFormDefinitionLiveVersion = true
       logger.warn(
         `[submissionsDiagnostics] Form ${formId} live definition has no form version: error=Missing form version`
       )
     }
-    // Get the row counts in diagnostics mode
-    const rowCounts =
-      /** @type {Pick<SubmissionsDiagnosticsResult, 'totalRows' | 'failedRows' | 'missingFormVersion'>} */ (
-        await generateFormSubmissionsFile(formId, {
-          diagnosticsOnly: true
-        })
-      )
-
-    // Keep the definition counts found above
-    counts = { ...counts, ...rowCounts }
+    const submissionsCursor = getSubmissionRecords(formId)
+    for await (const submission of submissionsCursor) {
+      if (!submission.meta.versionMetadata?.versionNumber) {
+        metrics.missingFormVersionInSubmission++
+        logger.warn(
+          `[submissionsDiagnostics] Submission of form ${formId} reference ${submission.meta.referenceNumber} has no form version: error=Missing form version`
+        )
+      }
+    }
   } catch (err) {
     logger.warn(
       `[submissionsDiagnostics] Could not check form ${formId}: ${getErrorMessage(err)}`
@@ -59,15 +63,11 @@ export async function generateSubmissionsDiagnostics(formId) {
   }
 
   logger.info(
-    `[submissionsDiagnostics] Complete: form ${formId}: failedRows=${counts.failedRows} totalRows=${counts.totalRows} ` +
-      `missingFormVersion=${counts.missingFormVersion} ` +
-      `missingFormDefinitionDraftVersion=${counts.missingFormDefinitionDraftVersion} ` +
-      `missingFormDefinitionLiveVersion=${counts.missingFormDefinitionLiveVersion}`
+    `[submissionsDiagnostics] Complete: form ${formId}: ` +
+      `missingFormVersionInSubmission=${metrics.missingFormVersionInSubmission} ` +
+      `missingFormDefinitionDraftVersion=${metrics.missingFormDefinitionDraftVersion} ` +
+      `missingFormDefinitionLiveVersion=${metrics.missingFormDefinitionLiveVersion}`
   )
 
-  return counts
+  return metrics
 }
-
-/**
- * @import { SubmissionsDiagnosticsResult } from '~/src/services/submission-service.js'
- */

@@ -151,9 +151,7 @@ describe('Admin route', () => {
 
   describe('Generate submissions diagnostics', () => {
     const counts = {
-      totalRows: 9,
-      failedRows: 5,
-      missingFormVersion: true,
+      missingFormVersionInSubmission: 5,
       missingFormDefinitionLiveVersion: false,
       missingFormDefinitionDraftVersion: true
     }

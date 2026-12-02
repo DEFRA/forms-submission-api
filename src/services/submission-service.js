@@ -2,7 +2,6 @@ import { FormModel } from '@defra/forms-engine-plugin/engine/models/FormModel.js
 import {
   ComponentType,
   FORM_ACTION_COPY,
-  getErrorMessage,
   hasRepeater,
   isAllowCopyEnabled,
   replaceCustomControllers
@@ -35,16 +34,6 @@ import { createSubmissionXlsxFile } from '~/src/services/service-helpers.js'
  * @property {Set<string>} [removeColumns] - remove these columns from spreadsheet
  * @property {boolean} [isFeedbackForm] - true if this is a feedback form
  * @property {boolean} [isCopyActionEnabled] - true if this is a copy-enabled form
- * @property {boolean} [diagnosticsOnly] - log and count rows that fail, without building, saving or emailing the file
- */
-
-/**
- * @typedef {object} SubmissionsDiagnosticsResult
- * @property {number} totalRows - the number of rows processed
- * @property {number} failedRows - the number of rows that failed
- * @property {boolean} missingFormVersion - the number of rows with a missing form version
- * @property {boolean} missingFormDefinitionLiveVersion - 1 if the live form definition has no form version, otherwise 0
- * @property {boolean} missingFormDefinitionDraftVersion - 1 if the draft form definition has no form version, otherwise 0
  */
 
 /**
@@ -133,15 +122,9 @@ const MAX_BMP_CODE_POINT = 0xffff
 /**
  * Generate a form submission file for a form id
  * @param {string} formId - the form id
- * @param {SpreadsheetOptions} [options] - spreadsheet options
  */
-export async function generateFormSubmissionsFile(formId, options) {
+export async function generateFormSubmissionsFile(formId) {
   const metadata = await getFormMetadataById(formId)
-
-  if (options?.diagnosticsOnly) {
-    // No file is emailed, so the notification email isn't needed
-    return generateSubmissionsFile(formId, '', metadata.title, options)
-  }
 
   if (!metadata.notificationEmail) {
     throw new Error(`Missing notification email for form id ${formId}`)
@@ -724,122 +707,6 @@ function addUserConfirmationEmailHeader(caches, options) {
 }
 
 /**
- * Iterate the submission records for a form id, paired with the name of the
- * form each record belongs to. Feedback submissions whose form no longer
- * exists are excluded.
- * @param {string} formId - the form id
- * @param {SpreadsheetContext} context - the spreadsheet context
- * @yields {{ record: WithId<FormSubmissionDocument>, formName: string }} each record with its form name
- */
-async function* getNamedSubmissionRecords(formId, context) {
-  for await (const record of getSubmissionRecords(
-    formId,
-    context.options?.filter
-  )) {
-    const recordFormId = record.data.main.formId
-    const formName = await lookupFormNameById(
-      context,
-      typeof recordFormId === 'string' ? recordFormId : record.meta.formId
-    )
-
-    if (formName) {
-      yield { record, formName }
-    }
-  }
-}
-
-/**
- * Build the spreadsheet row for a submission record
- * @param {string} formId - the form id
- * @param {string} formName - the name of the form the record belongs to
- * @param {SpreadsheetContext} context - the spreadsheet context
- * @param {WithId<FormSubmissionDocument>} record - the submission record
- * @returns {Promise<{ row: Map<string, CellValue>, isCopyAllowed: boolean }>}
- */
-async function buildSubmissionRow(formId, formName, context, record) {
-  const { caches, options } = context
-
-  /** @type {Map<string, CellValue >} */
-  const row = new Map()
-
-  const { formModel } = await addFirstCellsToRow(
-    formId,
-    row,
-    context,
-    record,
-    options
-  )
-  const isCopyAllowed = isAllowCopyEnabled(
-    /** @type {FormDefinition} */ (formModel?.def)
-  )
-
-  addCellToRow(row, SUBMISSION_FORM_NAME, formName, options)
-  if (formModel) {
-    addFormComponentCellsToRow(formModel, row, context, record, options)
-  }
-  addPaymentCellsToRow(row, caches, record, options)
-  addUserConfirmationEmailCellToRow(row, record, options)
-
-  return { row, isCopyAllowed }
-}
-
-/**
- * Log a diagnostics warning for a submission record
- * @param {string} summary - short description of the problem
- * @param {string} formId - the form id
- * @param {WithId<FormSubmissionDocument>} record - the submission record
- * @param {string} error - the error message
- */
-function logRowDiagnostic(summary, formId, record, error) {
-  logger.warn(
-    `[submissionsDiagnostics] ${summary}: formId=${formId} _id=${String(record._id)} ` +
-      `submissionRef=${record.meta.referenceNumber} error=${error}`
-  )
-}
-
-/**
- * Process every submission row for a form id, logging and counting the rows
- * that fail, without building, saving or emailing the file
- * @param {string} formId - the form id
- * @param {SpreadsheetContext} context - the spreadsheet context
- */
-async function diagnoseSubmissionRows(formId, context) {
-  let totalRows = 0
-  let failedRows = 0
-  let missingFormVersion = false
-
-  for await (const { record, formName } of getNamedSubmissionRecords(
-    formId,
-    context
-  )) {
-    totalRows++
-
-    if (record.meta.versionMetadata?.versionNumber === undefined) {
-      missingFormVersion = true
-      logRowDiagnostic(
-        'Row has no form version',
-        formId,
-        record,
-        'Missing form version in submission metadata'
-      )
-    }
-
-    try {
-      await buildSubmissionRow(formId, formName, context, record)
-    } catch (err) {
-      failedRows++
-      logRowDiagnostic('Row failed', formId, record, getErrorMessage(err))
-    }
-  }
-
-  logger.info(
-    `[submissionsDiagnostics] Form ${formId} complete: failedRows=${failedRows} totalRows=${totalRows} missingFormVersion=${missingFormVersion}`
-  )
-
-  return { totalRows, failedRows, missingFormVersion }
-}
-
-/**
  * Generate a submission file for a form id
  * @param {string} formId - the form id
  * @param {string} emailAddress - the recipient email address
@@ -855,26 +722,42 @@ export async function generateSubmissionsFile(
   logger.info(`Generating and sending submissions file for form ${formId}`)
 
   const caches = createCaches()
+  const { components, headers, rows } = caches
   const context = { caches, options }
-
-  if (options?.diagnosticsOnly) {
-    return diagnoseSubmissionRows(formId, context)
-  }
-
   let isCopyActionEnabled = options?.isCopyActionEnabled ?? false
 
-  for await (const { record, formName } of getNamedSubmissionRecords(
-    formId,
-    context
-  )) {
-    const { row, isCopyAllowed } = await buildSubmissionRow(
-      formId,
-      formName,
+  for await (const record of getSubmissionRecords(formId, options?.filter)) {
+    const recordFormId = record.data.main.formId
+    const formNameFromId = await lookupFormNameById(
       context,
-      record
+      typeof recordFormId === 'string' ? recordFormId : record.meta.formId
     )
-    caches.rows.push(row)
-    isCopyActionEnabled ||= isCopyAllowed
+    if (!formNameFromId) {
+      // Exclude feedback submissions where the form no longer exists
+      continue
+    }
+
+    /** @type {Map<string, CellValue >} */
+    const row = new Map()
+    const { formModel } = await addFirstCellsToRow(
+      formId,
+      row,
+      context,
+      record,
+      options
+    )
+    if (isAllowCopyEnabled(/** @type {FormDefinition} */ (formModel?.def))) {
+      isCopyActionEnabled = true
+    }
+
+    addCellToRow(row, SUBMISSION_FORM_NAME, formNameFromId, options)
+    if (formModel) {
+      addFormComponentCellsToRow(formModel, row, context, record, options)
+    }
+    addPaymentCellsToRow(row, caches, record, options)
+    addUserConfirmationEmailCellToRow(row, record, options)
+
+    rows.push(row)
   }
 
   addUserConfirmationEmailHeader(caches, options)
@@ -882,8 +765,8 @@ export async function generateSubmissionsFile(
   // Build the Excel workbook
   const workbook = buildExcelFile(
     formId,
-    sortHeaders(caches.components, caches.headers),
-    caches.rows.toReversed(),
+    sortHeaders(components, headers),
+    rows.toReversed(),
     { ...options, isCopyActionEnabled }
   )
 
