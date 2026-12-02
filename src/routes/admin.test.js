@@ -8,6 +8,7 @@ import {
   redriveDlqMessages,
   resubmitDlqMessage
 } from '~/src/messaging/event.js'
+import { generateSubmissionsDiagnostics } from '~/src/services/diagnostics.js'
 import { resetSaveAndExitLink } from '~/src/services/save-and-exit-service.js'
 import {
   generateFeedbackSubmissionsFileForAll,
@@ -23,6 +24,7 @@ jest.mock('~/src/services/save-and-exit-service.js')
 jest.mock('~/src/tasks/receive-save-and-exit-messages.js')
 jest.mock('~/src/tasks/receive-submission-messages.js')
 jest.mock('~/src/services/submission-service.js')
+jest.mock('~/src/services/diagnostics.js')
 jest.mock('~/src/helpers/logging/logger.js', () => ({
   logger: {
     error: jest.fn(),
@@ -144,6 +146,52 @@ describe('Admin route', () => {
       })
 
       expect(response.statusCode).toEqual(StatusCodes.UNAUTHORIZED)
+    })
+  })
+
+  describe('Generate submissions diagnostics', () => {
+    const counts = {
+      missingFormVersionInSubmission: 5,
+      missingFormDefinitionLiveVersion: false,
+      missingFormDefinitionDraftVersion: true
+    }
+
+    test('Testing POST /diagnostics/{formId} route returns the counts for the form', async () => {
+      jest.mocked(generateSubmissionsDiagnostics).mockResolvedValueOnce(counts)
+
+      const response = await server.inject({
+        method: 'POST',
+        url: '/diagnostics/688131eeff67f889d52c66cc',
+        auth: authSuperadmin
+      })
+
+      expect(response.statusCode).toEqual(StatusCodes.OK)
+      expect(response.result).toEqual(counts)
+      expect(generateSubmissionsDiagnostics).toHaveBeenCalledWith(
+        '688131eeff67f889d52c66cc'
+      )
+    })
+
+    test('Testing POST /diagnostics/{formId} route fails if with invalid params', async () => {
+      const response = await server.inject({
+        method: 'POST',
+        url: '/diagnostics/invalid-form-id',
+        auth: authSuperadmin
+      })
+
+      expect(response.statusCode).toEqual(StatusCodes.BAD_REQUEST)
+      expect(generateSubmissionsDiagnostics).not.toHaveBeenCalled()
+    })
+
+    test('Testing POST /diagnostics/{formId} route fails without the forms inspect scope', async () => {
+      const response = await server.inject({
+        method: 'POST',
+        url: '/diagnostics/688131eeff67f889d52c66cc',
+        auth: authAdmin
+      })
+
+      expect(response.statusCode).toEqual(StatusCodes.FORBIDDEN)
+      expect(generateSubmissionsDiagnostics).not.toHaveBeenCalled()
     })
   })
 
