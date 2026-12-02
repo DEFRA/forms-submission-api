@@ -136,9 +136,7 @@ export default [
       response: {
         status: {
           200: Joi.object({
-            totalRows: Joi.number().required(),
-            failedRows: Joi.number().required(),
-            missingFormVersion: Joi.boolean().required(),
+            missingFormVersionInSubmission: Joi.number().required(),
             missingFormDefinitionLiveVersion: Joi.boolean().required(),
             missingFormDefinitionDraftVersion: Joi.boolean().required()
           })
