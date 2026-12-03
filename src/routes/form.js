@@ -338,6 +338,9 @@ export default [
     }
   }),
 
+  /**
+   * @type {ServerRoute}
+   */
   {
     method: 'GET',
     path: '/report/earliest-submission',
