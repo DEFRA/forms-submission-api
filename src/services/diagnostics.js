@@ -1,5 +1,6 @@
 import { FormStatus } from '@defra/forms-engine-plugin/types'
 import { getErrorMessage } from '@defra/forms-model'
+import { format } from 'date-fns'
 
 import { logger } from '~/src/helpers/logging/logger.js'
 import { getSubmissionRecords } from '~/src/repositories/submission-repository.js'
@@ -51,6 +52,9 @@ export async function generateSubmissionsDiagnostics(formId) {
         `[submissionsDiagnostics] Form ${formId} live definition has no form version: error=Missing form version`
       )
     }
+
+    const maxDate = new Date(2030, 1, 1)
+    let earliestMissingSubmissionVersion = maxDate
     const submissionsCursor = getSubmissionRecords(formId)
     for await (const submission of submissionsCursor) {
       if (!submission.meta.versionMetadata?.versionNumber) {
@@ -58,8 +62,21 @@ export async function generateSubmissionsDiagnostics(formId) {
         logger.warn(
           `[submissionsDiagnostics] Submission of form ${formId} reference ${submission.meta.referenceNumber} has no form version: error=Missing form version`
         )
+      } else {
+        // Track the earliest submission with a version
+        // i.e. when did versions start appearing in submission
+        if (submission.recordCreatedAt < earliestMissingSubmissionVersion) {
+          earliestMissingSubmissionVersion = submission.recordCreatedAt
+        }
       }
     }
+    const earliestDate =
+      earliestMissingSubmissionVersion === maxDate
+        ? 'No earliest date'
+        : format(earliestMissingSubmissionVersion, 'dd/MM/yyyy')
+    logger.info(
+      `[submissionsDiagnostics] Earliest submission with version: form ${formId} - ${earliestDate}`
+    )
 
     // Dry-run of download file generation
     const metadata = await getFormMetadataById(formId)
