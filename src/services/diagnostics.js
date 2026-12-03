@@ -3,7 +3,11 @@ import { getErrorMessage } from '@defra/forms-model'
 
 import { logger } from '~/src/helpers/logging/logger.js'
 import { getSubmissionRecords } from '~/src/repositories/submission-repository.js'
-import { getFormDefinitionIfExists } from '~/src/services/forms-service.js'
+import {
+  getFormDefinitionIfExists,
+  getFormMetadataById
+} from '~/src/services/forms-service.js'
+import { generateSubmissionsFile } from '~/src/services/submission-service.js'
 
 /**
  * @typedef {object} SubmissionsDiagnosticsResult
@@ -56,6 +60,16 @@ export async function generateSubmissionsDiagnostics(formId) {
         )
       }
     }
+
+    // Dry-run of download file generation
+    const metadata = await getFormMetadataById(formId)
+
+    await generateSubmissionsFile(formId, '', metadata.title, {
+      diagnostics: true
+    })
+    logger.info(
+      `[submissionsDiagnostics] Successful download file generation: form ${formId}`
+    )
   } catch (err) {
     logger.warn(
       `[submissionsDiagnostics] Could not check form ${formId}: ${getErrorMessage(err)}`

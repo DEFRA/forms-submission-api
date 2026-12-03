@@ -3,10 +3,15 @@ import { FormStatus } from '@defra/forms-engine-plugin/types'
 import { logger } from '~/src/helpers/logging/logger.js'
 import { getSubmissionRecords } from '~/src/repositories/submission-repository.js'
 import { generateSubmissionsDiagnostics } from '~/src/services/diagnostics.js'
-import { getFormDefinitionIfExists } from '~/src/services/forms-service.js'
+import {
+  getFormDefinitionIfExists,
+  getFormMetadataById
+} from '~/src/services/forms-service.js'
+import { generateSubmissionsFile } from '~/src/services/submission-service.js'
 
 jest.mock('~/src/repositories/submission-repository.js')
 jest.mock('~/src/services/forms-service.js')
+jest.mock('~/src/services/submission-service.js')
 jest.mock('~/src/helpers/logging/logger.js', () => ({
   logger: {
     error: jest.fn(),
@@ -17,6 +22,7 @@ jest.mock('~/src/helpers/logging/logger.js', () => ({
 }))
 
 const FORM_ID = '688131eeff67f889d52c66cc'
+const FORM_TITLE = 'My form'
 
 /**
  * Builds a form definition, with or without a form version
@@ -88,6 +94,13 @@ describe('generateSubmissionsDiagnostics', () => {
     jest.resetAllMocks()
     mockDefinitions(buildDefinition(true), buildDefinition(true))
     mockSubmissions([])
+    jest
+      .mocked(getFormMetadataById)
+      .mockResolvedValue(
+        /** @type {FormMetadata} */ (
+          /** @type {unknown} */ ({ id: FORM_ID, title: FORM_TITLE })
+        )
+      )
   })
 
   test('should report nothing missing when everything has a form version', async () => {
@@ -106,12 +119,22 @@ describe('generateSubmissionsDiagnostics', () => {
       FormStatus.Live
     )
     expect(getSubmissionRecords).toHaveBeenCalledWith(FORM_ID)
+    expect(getFormMetadataById).toHaveBeenCalledWith(FORM_ID)
+    expect(generateSubmissionsFile).toHaveBeenCalledWith(
+      FORM_ID,
+      '',
+      FORM_TITLE,
+      { diagnostics: true }
+    )
     expect(result).toEqual({
       missingFormVersionInSubmission: 0,
       missingFormDefinitionDraftVersion: false,
       missingFormDefinitionLiveVersion: false
     })
     expect(logger.warn).not.toHaveBeenCalled()
+    expect(logger.info).toHaveBeenCalledWith(
+      `[submissionsDiagnostics] Successful download file generation: form ${FORM_ID}`
+    )
     expect(logger.info).toHaveBeenCalledWith(summary(0, false, false))
   })
 
@@ -196,9 +219,32 @@ describe('generateSubmissionsDiagnostics', () => {
       `[submissionsDiagnostics] Could not check form ${FORM_ID}: Database unavailable`
     )
     expect(logger.info).toHaveBeenCalledWith(summary(0, true, false))
+    expect(generateSubmissionsFile).not.toHaveBeenCalled()
+  })
+
+  test('should log a failure of the download file generation and keep the results', async () => {
+    mockSubmissions([{ referenceNumber: 'REF-1' }])
+    jest
+      .mocked(generateSubmissionsFile)
+      .mockRejectedValue(new Error('Bad component'))
+
+    const result = await generateSubmissionsDiagnostics(FORM_ID)
+
+    expect(result).toEqual({
+      missingFormVersionInSubmission: 1,
+      missingFormDefinitionDraftVersion: false,
+      missingFormDefinitionLiveVersion: false
+    })
+    expect(logger.warn).toHaveBeenCalledWith(
+      `[submissionsDiagnostics] Could not check form ${FORM_ID}: Bad component`
+    )
+    expect(logger.info).not.toHaveBeenCalledWith(
+      `[submissionsDiagnostics] Successful download file generation: form ${FORM_ID}`
+    )
+    expect(logger.info).toHaveBeenCalledWith(summary(1, false, false))
   })
 })
 
 /**
- * @import { FormDefinition } from '@defra/forms-model'
+ * @import { FormDefinition, FormMetadata } from '@defra/forms-model'
  */
