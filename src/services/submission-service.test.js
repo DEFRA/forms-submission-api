@@ -502,6 +502,55 @@ F2B-JFE-WA9,24/06/2026,draft,Yes,English,,,,,`
     })
   })
 
+  describe('generateSubmissionsFile with diagnostics', () => {
+    test('should process every submission but not save or email a file', async () => {
+      const formId = '688131eeff67f889d52c66cc'
+      jest.mocked(getFormMetadataById).mockResolvedValue(
+        /** @type {FormMetadata}  */ ({
+          title: 'My form',
+          notificationEmail: 'enrique.chase@defra.gov.uk'
+        })
+      )
+
+      const mockAsyncIterator = {
+        [Symbol.asyncIterator]: function* () {
+          for (const submission of formSubmissions) {
+            yield submission
+          }
+        }
+      }
+
+      // @ts-expect-error - resolves to an async iterator like FindCursor<FormSubmissionDocument>
+      jest.mocked(getSubmissionRecords).mockReturnValueOnce(mockAsyncIterator)
+
+      const versions = /** @type {Record<string, FormDefinition>} */ (
+        /** @type {unknown} */ (formVersions)
+      )
+
+      jest
+        .mocked(getFormDefinitionVersion)
+        .mockImplementation((id, versionNumber) =>
+          Promise.resolve(versions[String(versionNumber)])
+        )
+      jest
+        .mocked(getFormDefinition)
+        .mockImplementation(() => Promise.resolve(versions['36']))
+
+      const result = await generateSubmissionsFile(formId, '', 'My form', {
+        diagnostics: true
+      })
+
+      expect(result).toEqual({ fileId: 'diagnostics' })
+      expect(getSubmissionRecords).toHaveBeenCalledWith(formId, undefined)
+      expect(getFormDefinitionVersion).toHaveBeenCalled()
+      expect(createSubmissionXlsxFile).not.toHaveBeenCalled()
+      expect(sendNotification).not.toHaveBeenCalled()
+      expect(logger.info).not.toHaveBeenCalledWith(
+        `Generated and sent submissions file for form ${formId}`
+      )
+    })
+  })
+
   describe('generateFeedbackSubmissionsFile', () => {
     test('should generate feedback submission file for a single formId', async () => {
       const formId = '4670365d-5e5a-44aa-99bb-a58c16ba2e9c'
