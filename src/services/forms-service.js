@@ -1,5 +1,7 @@
 import { FormStatus } from '@defra/forms-engine-plugin/types'
 import { formMetadataSchema } from '@defra/forms-model'
+import Boom from '@hapi/boom'
+import { StatusCodes } from 'http-status-codes'
 
 import { config } from '~/src/config/index.js'
 import { getJson } from '~/src/services/httpService.js'
@@ -77,6 +79,23 @@ export async function getFormDefinitionVersion(id, versionNumber) {
   )
 
   return definition
+}
+
+/**
+ * Retrieves a form definition from the form manager, or undefined if the form isn't found
+ * @param {string} id - the id of the form
+ * @param {FormStatus} state - the state of the form
+ * @returns {Promise<FormDefinition | undefined>} the form definition, or undefined if not found
+ */
+export async function getFormDefinitionIfExists(id, state) {
+  try {
+    return await getFormDefinition(id, state)
+  } catch (err) {
+    if (Boom.isBoom(err, StatusCodes.NOT_FOUND)) {
+      return undefined
+    }
+    throw err
+  }
 }
 
 /**

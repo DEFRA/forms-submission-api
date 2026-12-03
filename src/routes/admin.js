@@ -18,6 +18,7 @@ import {
   messageIdSchema,
   resetSaveAndExitLinkResponseSchema
 } from '~/src/models/form.js'
+import { generateSubmissionsDiagnostics } from '~/src/services/diagnostics.js'
 import { resetSaveAndExitLink } from '~/src/services/save-and-exit-service.js'
 import {
   generateFeedbackSubmissionsFileForAll,
@@ -103,6 +104,42 @@ export default [
       response: {
         status: {
           200: generateFormSubmissionsFileResponseSchema
+        }
+      }
+    }
+  }),
+
+  /**
+   * @satisfies {ServerRoute<GenerateSubmissionsDiagnostics>}
+   */
+  ({
+    method: 'POST',
+    path: '/diagnostics/{formId}',
+    async handler(request) {
+      const { params } = request
+      const { formId } = params
+
+      return generateSubmissionsDiagnostics(formId)
+    },
+    options: {
+      tags: ['api'],
+      auth: {
+        scope: [`+${Scopes.FormsInspect}`]
+      },
+      validate: {
+        params: Joi.object()
+          .keys({
+            formId: idSchema.required()
+          })
+          .label('generateSubmissionsDiagnosticsParams')
+      },
+      response: {
+        status: {
+          200: Joi.object({
+            missingFormVersionInSubmission: Joi.number().required(),
+            missingFormDefinitionLiveVersion: Joi.boolean().required(),
+            missingFormDefinitionDraftVersion: Joi.boolean().required()
+          })
         }
       }
     }
@@ -325,5 +362,5 @@ export default [
 
 /**
  * @import { ServerRoute } from '@hapi/hapi'
- * @import { DeadLetterQueueRequest, DeadLetterQueueMessageRequest, GenerateFeedbackSubmissionsFile, GenerateFormSubmissionsFile, ResetSaveAndExit } from '~/src/api/types.js'
+ * @import { DeadLetterQueueRequest, DeadLetterQueueMessageRequest, GenerateFeedbackSubmissionsFile, GenerateFormSubmissionsFile, GenerateSubmissionsDiagnostics, ResetSaveAndExit } from '~/src/api/types.js'
  */
