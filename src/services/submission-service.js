@@ -34,6 +34,7 @@ import { createSubmissionXlsxFile } from '~/src/services/service-helpers.js'
  * @property {Set<string>} [removeColumns] - remove these columns from spreadsheet
  * @property {boolean} [isFeedbackForm] - true if this is a feedback form
  * @property {boolean} [isCopyActionEnabled] - true if this is a copy-enabled form
+ * @property {boolean} [diagnostics] - true if this is a diagnostics run
  */
 
 /**
@@ -758,6 +759,9 @@ export async function generateSubmissionsFile(
     addUserConfirmationEmailCellToRow(row, record, options)
 
     rows.push(row)
+  }
+  if (options?.diagnostics) {
+    return { fileId: 'diagnostics' }
   }
 
   addUserConfirmationEmailHeader(caches, options)

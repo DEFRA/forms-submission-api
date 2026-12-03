@@ -3,10 +3,15 @@ import { FormStatus } from '@defra/forms-engine-plugin/types'
 import { logger } from '~/src/helpers/logging/logger.js'
 import { getSubmissionRecords } from '~/src/repositories/submission-repository.js'
 import { generateSubmissionsDiagnostics } from '~/src/services/diagnostics.js'
-import { getFormDefinitionIfExists } from '~/src/services/forms-service.js'
+import {
+  getFormDefinitionIfExists,
+  getFormMetadataById
+} from '~/src/services/forms-service.js'
+import { generateSubmissionsFile } from '~/src/services/submission-service.js'
 
 jest.mock('~/src/repositories/submission-repository.js')
 jest.mock('~/src/services/forms-service.js')
+jest.mock('~/src/services/submission-service.js')
 jest.mock('~/src/helpers/logging/logger.js', () => ({
   logger: {
     error: jest.fn(),
@@ -17,6 +22,7 @@ jest.mock('~/src/helpers/logging/logger.js', () => ({
 }))
 
 const FORM_ID = '688131eeff67f889d52c66cc'
+const FORM_TITLE = 'My form'
 
 /**
  * Builds a form definition, with or without a form version
@@ -46,16 +52,16 @@ function mockDefinitions(draft, live) {
 
 /**
  * Mocks the submission records cursor
- * @param {{ referenceNumber: string, versionMetadata?: object }[]} metas - the meta of each submission
+ * @param {{ referenceNumber: string, versionMetadata?: object, recordCreatedAt?: Date }[]} submissions - the meta of each submission, plus an optional creation date
  */
-function mockSubmissions(metas) {
+function mockSubmissions(submissions) {
   /**
-   * Yields a record for each meta, like the database cursor
-   * @yields {{ meta: object }}
+   * Yields a record for each submission, like the database cursor
+   * @yields {{ meta: object, recordCreatedAt?: Date }}
    */
   async function* cursor() {
-    for (const meta of metas) {
-      yield await Promise.resolve({ meta })
+    for (const { recordCreatedAt, ...meta } of submissions) {
+      yield await Promise.resolve({ meta, recordCreatedAt })
     }
   }
 
@@ -67,6 +73,16 @@ function mockSubmissions(metas) {
       )
     )
 }
+
+/**
+ * The expected earliest-versioned-submission log message
+ * @param {string} earliestDate - the formatted date, or 'No earliest date'
+ */
+function earliest(earliestDate) {
+  return `[submissionsDiagnostics] Earliest submission with version: form ${FORM_ID} - ${earliestDate}`
+}
+
+const SUCCESS_MESSAGE = `[submissionsDiagnostics] Successful download file generation: form ${FORM_ID}`
 
 /**
  * The expected summary log message
@@ -88,6 +104,13 @@ describe('generateSubmissionsDiagnostics', () => {
     jest.resetAllMocks()
     mockDefinitions(buildDefinition(true), buildDefinition(true))
     mockSubmissions([])
+    jest
+      .mocked(getFormMetadataById)
+      .mockResolvedValue(
+        /** @type {FormMetadata} */ (
+          /** @type {unknown} */ ({ id: FORM_ID, title: FORM_TITLE })
+        )
+      )
   })
 
   test('should report nothing missing when everything has a form version', async () => {
@@ -106,12 +129,20 @@ describe('generateSubmissionsDiagnostics', () => {
       FormStatus.Live
     )
     expect(getSubmissionRecords).toHaveBeenCalledWith(FORM_ID)
+    expect(getFormMetadataById).toHaveBeenCalledWith(FORM_ID)
+    expect(generateSubmissionsFile).toHaveBeenCalledWith(
+      FORM_ID,
+      '',
+      FORM_TITLE,
+      { diagnostics: true }
+    )
     expect(result).toEqual({
       missingFormVersionInSubmission: 0,
       missingFormDefinitionDraftVersion: false,
       missingFormDefinitionLiveVersion: false
     })
     expect(logger.warn).not.toHaveBeenCalled()
+    expect(logger.info).toHaveBeenCalledWith(SUCCESS_MESSAGE)
     expect(logger.info).toHaveBeenCalledWith(summary(0, false, false))
   })
 
@@ -196,9 +227,137 @@ describe('generateSubmissionsDiagnostics', () => {
       `[submissionsDiagnostics] Could not check form ${FORM_ID}: Database unavailable`
     )
     expect(logger.info).toHaveBeenCalledWith(summary(0, true, false))
+    expect(generateSubmissionsFile).not.toHaveBeenCalled()
+  })
+
+  test('should log a failure of the download file generation and keep the results', async () => {
+    mockSubmissions([{ referenceNumber: 'REF-1' }])
+    jest
+      .mocked(generateSubmissionsFile)
+      .mockRejectedValue(new Error('Bad component'))
+
+    const result = await generateSubmissionsDiagnostics(FORM_ID)
+
+    expect(result).toEqual({
+      missingFormVersionInSubmission: 1,
+      missingFormDefinitionDraftVersion: false,
+      missingFormDefinitionLiveVersion: false
+    })
+    expect(logger.warn).toHaveBeenCalledWith(
+      `[submissionsDiagnostics] Could not check form ${FORM_ID}: Bad component`
+    )
+    expect(logger.info).not.toHaveBeenCalledWith(SUCCESS_MESSAGE)
+    expect(logger.info).toHaveBeenCalledWith(summary(1, false, false))
+  })
+
+  test('should log the earliest creation date of the submissions that have a form version', async () => {
+    mockSubmissions([
+      {
+        referenceNumber: 'REF-1',
+        versionMetadata: { versionNumber: 2 },
+        recordCreatedAt: new Date(2025, 10, 20, 12)
+      },
+      {
+        // Earlier, but has no form version so is ignored
+        referenceNumber: 'REF-2',
+        recordCreatedAt: new Date(2024, 0, 1, 12)
+      },
+      {
+        referenceNumber: 'REF-3',
+        versionMetadata: { versionNumber: 1 },
+        recordCreatedAt: new Date(2025, 10, 13, 12)
+      },
+      {
+        referenceNumber: 'REF-4',
+        versionMetadata: { versionNumber: 3 },
+        recordCreatedAt: new Date(2025, 11, 1, 12)
+      }
+    ])
+
+    const result = await generateSubmissionsDiagnostics(FORM_ID)
+
+    expect(result.missingFormVersionInSubmission).toBe(1)
+    expect(logger.info).toHaveBeenCalledWith(earliest('13/11/2025'))
+    expect(logger.info).toHaveBeenCalledWith(SUCCESS_MESSAGE)
+  })
+
+  test('should log no earliest date when there are no submissions', async () => {
+    await generateSubmissionsDiagnostics(FORM_ID)
+
+    expect(logger.info).toHaveBeenCalledWith(earliest('No earliest date'))
+  })
+
+  test('should log no earliest date when no submission has a form version', async () => {
+    mockSubmissions([
+      { referenceNumber: 'REF-1', recordCreatedAt: new Date(2025, 10, 13, 12) },
+      {
+        referenceNumber: 'REF-2',
+        versionMetadata: {},
+        recordCreatedAt: new Date(2025, 10, 14, 12)
+      }
+    ])
+
+    const result = await generateSubmissionsDiagnostics(FORM_ID)
+
+    expect(result.missingFormVersionInSubmission).toBe(2)
+    expect(logger.info).toHaveBeenCalledWith(earliest('No earliest date'))
+  })
+
+  test('should not log an earliest date when the submissions cannot be read', async () => {
+    jest.mocked(getSubmissionRecords).mockImplementation(() => {
+      throw new Error('Database unavailable')
+    })
+
+    await generateSubmissionsDiagnostics(FORM_ID)
+
+    expect(logger.info).not.toHaveBeenCalledWith(
+      expect.stringContaining('Earliest submission with version')
+    )
+  })
+
+  test('should log and stop when a form definition cannot be fetched', async () => {
+    jest
+      .mocked(getFormDefinitionIfExists)
+      .mockRejectedValue(new Error('Manager unavailable'))
+
+    const result = await generateSubmissionsDiagnostics(FORM_ID)
+
+    expect(result).toEqual({
+      missingFormVersionInSubmission: 0,
+      missingFormDefinitionDraftVersion: false,
+      missingFormDefinitionLiveVersion: false
+    })
+    expect(getFormDefinitionIfExists).toHaveBeenCalledTimes(1)
+    expect(getSubmissionRecords).not.toHaveBeenCalled()
+    expect(logger.warn).toHaveBeenCalledWith(
+      `[submissionsDiagnostics] Could not check form ${FORM_ID}: Manager unavailable`
+    )
+    expect(logger.info).toHaveBeenCalledWith(summary(0, false, false))
+  })
+
+  test('should log and keep the results when the form metadata cannot be fetched', async () => {
+    mockDefinitions(buildDefinition(true), buildDefinition(false))
+    mockSubmissions([{ referenceNumber: 'REF-1' }])
+    jest
+      .mocked(getFormMetadataById)
+      .mockRejectedValue(new Error('Form not found'))
+
+    const result = await generateSubmissionsDiagnostics(FORM_ID)
+
+    expect(result).toEqual({
+      missingFormVersionInSubmission: 1,
+      missingFormDefinitionDraftVersion: false,
+      missingFormDefinitionLiveVersion: true
+    })
+    expect(generateSubmissionsFile).not.toHaveBeenCalled()
+    expect(logger.warn).toHaveBeenCalledWith(
+      `[submissionsDiagnostics] Could not check form ${FORM_ID}: Form not found`
+    )
+    expect(logger.info).not.toHaveBeenCalledWith(SUCCESS_MESSAGE)
+    expect(logger.info).toHaveBeenCalledWith(summary(1, false, true))
   })
 })
 
 /**
- * @import { FormDefinition } from '@defra/forms-model'
+ * @import { FormDefinition, FormMetadata } from '@defra/forms-model'
  */

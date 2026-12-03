@@ -1,9 +1,14 @@
 import { FormStatus } from '@defra/forms-engine-plugin/types'
 import { getErrorMessage } from '@defra/forms-model'
+import { format } from 'date-fns'
 
 import { logger } from '~/src/helpers/logging/logger.js'
 import { getSubmissionRecords } from '~/src/repositories/submission-repository.js'
-import { getFormDefinitionIfExists } from '~/src/services/forms-service.js'
+import {
+  getFormDefinitionIfExists,
+  getFormMetadataById
+} from '~/src/services/forms-service.js'
+import { generateSubmissionsFile } from '~/src/services/submission-service.js'
 
 /**
  * @typedef {object} SubmissionsDiagnosticsResult
@@ -47,6 +52,9 @@ export async function generateSubmissionsDiagnostics(formId) {
         `[submissionsDiagnostics] Form ${formId} live definition has no form version: error=Missing form version`
       )
     }
+
+    const maxDate = new Date(2030, 0, 1)
+    let earliestSubmissionVersion = maxDate
     const submissionsCursor = getSubmissionRecords(formId)
     for await (const submission of submissionsCursor) {
       if (!submission.meta.versionMetadata?.versionNumber) {
@@ -54,8 +62,31 @@ export async function generateSubmissionsDiagnostics(formId) {
         logger.warn(
           `[submissionsDiagnostics] Submission of form ${formId} reference ${submission.meta.referenceNumber} has no form version: error=Missing form version`
         )
+      } else {
+        // Track the earliest submission with a version
+        // i.e. when did versions start appearing in submission
+        if (submission.recordCreatedAt < earliestSubmissionVersion) {
+          earliestSubmissionVersion = submission.recordCreatedAt
+        }
       }
     }
+    const earliestDate =
+      earliestSubmissionVersion === maxDate
+        ? 'No earliest date'
+        : format(earliestSubmissionVersion, 'dd/MM/yyyy')
+    logger.info(
+      `[submissionsDiagnostics] Earliest submission with version: form ${formId} - ${earliestDate}`
+    )
+
+    // Dry-run of download file generation
+    const metadata = await getFormMetadataById(formId)
+
+    await generateSubmissionsFile(formId, '', metadata.title, {
+      diagnostics: true
+    })
+    logger.info(
+      `[submissionsDiagnostics] Successful download file generation: form ${formId}`
+    )
   } catch (err) {
     logger.warn(
       `[submissionsDiagnostics] Could not check form ${formId}: ${getErrorMessage(err)}`
