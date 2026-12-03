@@ -53,8 +53,8 @@ export async function generateSubmissionsDiagnostics(formId) {
       )
     }
 
-    const maxDate = new Date(2030, 1, 1)
-    let earliestMissingSubmissionVersion = maxDate
+    const maxDate = new Date(2030, 0, 1)
+    let earliestSubmissionVersion = maxDate
     const submissionsCursor = getSubmissionRecords(formId)
     for await (const submission of submissionsCursor) {
       if (!submission.meta.versionMetadata?.versionNumber) {
@@ -65,15 +65,15 @@ export async function generateSubmissionsDiagnostics(formId) {
       } else {
         // Track the earliest submission with a version
         // i.e. when did versions start appearing in submission
-        if (submission.recordCreatedAt < earliestMissingSubmissionVersion) {
-          earliestMissingSubmissionVersion = submission.recordCreatedAt
+        if (submission.recordCreatedAt < earliestSubmissionVersion) {
+          earliestSubmissionVersion = submission.recordCreatedAt
         }
       }
     }
     const earliestDate =
-      earliestMissingSubmissionVersion === maxDate
+      earliestSubmissionVersion === maxDate
         ? 'No earliest date'
-        : format(earliestMissingSubmissionVersion, 'dd/MM/yyyy')
+        : format(earliestSubmissionVersion, 'dd/MM/yyyy')
     logger.info(
       `[submissionsDiagnostics] Earliest submission with version: form ${formId} - ${earliestDate}`
     )
