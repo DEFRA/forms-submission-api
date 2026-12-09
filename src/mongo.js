@@ -1,3 +1,5 @@
+import os from 'node:os'
+
 import { MongoClient } from 'mongodb'
 
 import { config } from '~/src/config/index.js'
@@ -34,6 +36,10 @@ export async function prepareDb(logger) {
     /** @type {any} */ ({
       retryWrites: false,
       readPreference: 'secondary',
+      // Supply `os` up front: the driver otherwise loads it with a dynamic
+      // import(), which fails under Jest and leaves the handshake without
+      // client metadata, so the server rejects the connection
+      runtimeAdapters: { os },
       // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- secureContext can be undefined in non-production
       ...(isSecureContextEnabled && secureContext && { secureContext })
     })

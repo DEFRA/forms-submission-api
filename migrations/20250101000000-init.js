@@ -20,7 +20,7 @@ export const up = async (db) => {
     `[INIT-MIG] Creating the ${FILES_COLLECTION_NAME} collection and indexes`
   )
 
-  await filesColl.createIndex({ fileId: 1 }, { unique: true })
+  await filesColl.createIndex({ fileId: 1 }, { unique: true }, undefined)
 
   console.log(
     `[INIT-MIG] Created the ${FILES_COLLECTION_NAME} collection and indexes`
@@ -36,9 +36,13 @@ export const up = async (db) => {
     `[INIT-MIG] Creating the ${SAVE_AND_EXIT_COLLECTION_NAME} collection and indexes`
   )
 
-  await saveColl.createIndex({ magicLinkId: 1 }, { unique: true })
+  await saveColl.createIndex({ magicLinkId: 1 }, { unique: true }, undefined)
   await saveColl.createIndex({ magicLinkGroupId: 1 })
-  await saveColl.createIndex({ expireAt: 1 }, { expireAfterSeconds: 0 }) // enables TTL
+  await saveColl.createIndex(
+    { expireAt: 1 },
+    { expireAfterSeconds: 0 },
+    undefined
+  ) // enables TTL
   await saveColl.createIndex({
     'notify.expireEmailSentTimestamp': 1,
     expireAt: 1,
@@ -62,7 +66,11 @@ export const up = async (db) => {
   await submissionsColl.createIndex({ 'meta.formId': 1 })
   await submissionsColl.createIndex({ 'meta.referenceNumber': 1 })
   await submissionsColl.createIndex({ 'meta.timestamp': -1 })
-  await submissionsColl.createIndex({ expireAt: 1 }, { expireAfterSeconds: 0 }) // enables TTL
+  await submissionsColl.createIndex(
+    { expireAt: 1 },
+    { expireAfterSeconds: 0 },
+    undefined
+  ) // enables TTL
 
   console.log(
     `[INIT-MIG] Created the ${SUBMISSIONS_COLLECTION_NAME} collection and indexes`

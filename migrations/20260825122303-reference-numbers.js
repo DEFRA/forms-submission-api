@@ -70,12 +70,14 @@ export const up = async (db) => {
   // Add unique index on the `referenceNumber` field to the `reference-numbers` collection and expireAt TTL index
   await referenceNumbersColl.createIndex(
     { referenceNumber: 1 },
-    { unique: true }
+    { unique: true },
+    undefined
   )
 
   await referenceNumbersColl.createIndex(
     { expireAt: 1 },
-    { expireAfterSeconds: 0 }
+    { expireAfterSeconds: 0 },
+    undefined
   ) // enables TTL
 
   console.log(
@@ -96,7 +98,8 @@ export const up = async (db) => {
   // Re-add unique index on the `meta.referenceNumber` field to the `submissions` collection
   await submissionsColl.createIndex(
     { 'meta.referenceNumber': 1 },
-    { unique: true }
+    { unique: true },
+    undefined
   )
 
   console.log(
