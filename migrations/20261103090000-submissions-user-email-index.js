@@ -41,7 +41,8 @@ export const up = async (db) => {
       partialFilterExpression: {
         'meta.custom.userConfirmationEmail': { $gt: '' }
       }
-    }
+    },
+    undefined
   )
 
   console.log(
