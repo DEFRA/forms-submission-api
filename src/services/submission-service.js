@@ -346,7 +346,7 @@ function addHeader(
   context,
   component,
   key = component.name,
-  value = component.label
+  value = component.summaryLabel
 ) {
   if (!allowColumn(component.name, context.options?.removeColumns)) {
     return
@@ -511,7 +511,7 @@ function addFormComponentCellsToRow(formModel, row, context, record, options) {
 
       for (let index = 0; index < items.length; index++) {
         const componentKey = `${component.name} ${index + 1}`
-        const componentValue = `${component.label} ${index + 1}`
+        const componentValue = `${component.summaryLabel} ${index + 1}`
 
         if (component.type === ComponentType.GeospatialField) {
           const features = items[index][component.name]
@@ -565,7 +565,7 @@ function addFormComponentCellsToRow(formModel, row, context, record, options) {
         context,
         component,
         `${component.name} link`,
-        `${component.label} link`
+        `${component.summaryLabel} link`
       )
     } else {
       const value = getValueForRecord(

@@ -157,6 +157,75 @@ D44-841-706,28/11/2025,draft,Yes,English,Chocolate,kinder@egg.com,A,12345,"House
       expect(result).toEqual({ fileId })
     })
 
+    test('should ignore errorDescription when generating column headers', async () => {
+      const formId = '688131eeff67f889d52c66cc'
+      const fileId = 'fc2f96e0-ed20-4e31-81a4-5a4a841aa9a5'
+      jest.mocked(getFormMetadataById).mockResolvedValue(
+        /** @type {FormMetadata}  */ ({
+          title: 'My form',
+          notificationEmail: 'enrique.chase@defra.gov.uk'
+        })
+      )
+
+      const mockAsyncIterator = {
+        [Symbol.asyncIterator]: function* () {
+          for (const submission of formSubmissions) {
+            yield submission
+          }
+        }
+      }
+
+      // @ts-expect-error - resolves to an async iterator like FindCursor<FormSubmissionDocument>
+      jest.mocked(getSubmissionRecords).mockReturnValueOnce(mockAsyncIterator)
+
+      // Set an errorDescription on every component of every version
+      const versions = /** @type {Record<string, FormDefinition>} */ (
+        /** @type {unknown} */ (structuredClone(formVersions))
+      )
+      for (const definition of Object.values(versions)) {
+        for (const page of definition.pages) {
+          if (!('components' in page)) {
+            continue
+          }
+          for (const component of page.components) {
+            Object.assign(component, {
+              errorDescription: `Error description for ${component.name}`
+            })
+          }
+        }
+      }
+
+      jest
+        .mocked(getFormDefinitionVersion)
+        .mockImplementation((id, versionNumber) => {
+          if (!versionNumber) {
+            throw new Error('Expected a version number')
+          }
+
+          return Promise.resolve(versions[versionNumber.toString()])
+        })
+
+      jest
+        .mocked(getFormDefinition)
+        .mockImplementation(() => Promise.resolve(versions['36']))
+
+      const mockCreate = jest
+        .mocked(createSubmissionXlsxFile)
+        .mockResolvedValueOnce({ fileId })
+
+      await generateFormSubmissionsFile(formId)
+
+      const buffer = mockCreate.mock.calls[0][0]
+      const workbook = xlsx.read(buffer, { type: 'buffer' })
+      const sheetAsCsv = xlsx.utils.sheet_to_csv(workbook.Sheets.Sheet1)
+      const [headerRow] = sheetAsCsv.split('\n')
+
+      expect(headerRow).not.toContain('Error description')
+      expect(headerRow).toBe(
+        'Submission reference number,Submission date,Live or draft,Is preview,Submission language,Easter egg,Your email,Country,Phone number,Delivery address,Fave color,Leading space,Site features,Site features link,Pizza flavour 1,Quantity 1,Pizza flavour 2,Quantity 2,Pizza flavour 3,Quantity 3,Pizza flavour 4,Quantity 4,Files,Your email,Confirmation email address'
+      )
+    })
+
     test('should generate submission file with geospatial if all valid', async () => {
       const formId = '688131eeff67f889d52c66cc'
       const fileId = 'fc2f96e0-ed20-4e31-81a4-5a4a841aa9a5'
