@@ -187,7 +187,7 @@ D44-841-706,28/11/2025,draft,Yes,English,Chocolate,kinder@egg.com,A,12345,"House
           if (!('components' in page)) {
             continue
           }
-          for (const component of page.components) {
+          for (const component of page.components ?? []) {
             Object.assign(component, {
               errorDescription: `Error description for ${component.name}`
             })
