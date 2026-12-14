@@ -31,6 +31,11 @@ export async function persistFiles(files, persistedRetrievalKey) {
     }
   })
   const totalTimer = createTimer()
+  const verifyRetrievalKey = createCachedRetrievalKeyVerifier()
+
+  /** @type {GetAndVerifyFn} */
+  const getAndVerifyOnce = (fileId, retrievalKey, timings, fileLogger) =>
+    getAndVerify(fileId, retrievalKey, timings, fileLogger, verifyRetrievalKey)
 
   return withPersistFlowCompletionLogging(perfLogger, totalTimer, async () => {
     /** @type {Promise<PersistFileResult>[] } */
@@ -38,7 +43,7 @@ export async function persistFiles(files, persistedRetrievalKey) {
       files,
       client,
       perfLogger,
-      getAndVerify
+      getAndVerifyOnce
     )
     /** @type {PersistFileResult[]} */
     let copiedFiles = []
@@ -82,13 +87,56 @@ export async function persistFiles(files, persistedRetrievalKey) {
 }
 
 /**
+ * Checks a retrieval key against a stored argon2 hash.
+ * @param {string} retrievalKeyHash - the stored hash
+ * @param {string} retrievalKey - the retrieval key to check
+ * @returns {Promise<boolean>}
+ */
+function verifyRetrievalKeyHash(retrievalKeyHash, retrievalKey) {
+  return argon2.verify(retrievalKeyHash, retrievalKey)
+}
+
+/**
+ * Creates a retrieval key check that runs argon2 once for each pair of stored hash
+ * and retrieval key, and shares the result with every later check of the same pair.
+ * Files uploaded together share one stored hash, so a submission's files need one
+ * argon2 check rather than one each. A file with a different stored hash still gets
+ * its own check. The cache lives only as long as the function it returns.
+ * @returns {VerifyRetrievalKeyFn}
+ */
+export function createCachedRetrievalKeyVerifier() {
+  /** @type {Map<string, Promise<boolean>>} */
+  const results = new Map()
+
+  return (retrievalKeyHash, retrievalKey) => {
+    // A NUL separator cannot appear in an argon2 encoded hash
+    const cacheKey = `${retrievalKeyHash}\u0000${retrievalKey}`
+    let result = results.get(cacheKey)
+
+    if (!result) {
+      result = verifyRetrievalKeyHash(retrievalKeyHash, retrievalKey)
+      results.set(cacheKey, result)
+    }
+
+    return result
+  }
+}
+
+/**
  * Retrieves a file status from the database, verifying the retrieval key before returning.
  * @param {string} fileId
  * @param {string} retrievalKey
  * @param {PersistFileTimings} [timings]
  * @param {Logger} [perfLogger]
+ * @param {VerifyRetrievalKeyFn} [verifyRetrievalKey] - checks the key against the stored hash
  */
-export async function getAndVerify(fileId, retrievalKey, timings, perfLogger) {
+export async function getAndVerify(
+  fileId,
+  retrievalKey,
+  timings,
+  perfLogger,
+  verifyRetrievalKey = verifyRetrievalKeyHash
+) {
   const lookupTimer = createTimer()
   const fileStatus = await repository.getByFileId(fileId)
   const lookupMs = lookupTimer.elapsed
@@ -117,7 +165,7 @@ export async function getAndVerify(fileId, retrievalKey, timings, perfLogger) {
   }
 
   const verifyTimer = createTimer()
-  const retrievalKeyCorrect = await argon2.verify(
+  const retrievalKeyCorrect = await verifyRetrievalKey(
     fileStatus.retrievalKey,
     retrievalKey
   )
@@ -163,4 +211,6 @@ export async function getAndVerify(fileId, retrievalKey, timings, perfLogger) {
  * @typedef {{ fileId: string, initiatedRetrievalKey: string }} PersistFileRequest
  * @typedef {{ lookupMs: number, verifyMs: number, copyMs: number, totalMs: number }} PersistFileTimings
  * @typedef {{ fileId: string, s3Bucket: string, oldS3Key: string | null, newS3Key: string, timings: PersistFileTimings }} PersistFileResult
+ * @typedef {(retrievalKeyHash: string, retrievalKey: string) => Promise<boolean>} VerifyRetrievalKeyFn
+ * @typedef {(fileId: string, retrievalKey: string, timings?: PersistFileTimings, perfLogger?: Logger) => Promise<FormFileUploadStatus>} GetAndVerifyFn
  */

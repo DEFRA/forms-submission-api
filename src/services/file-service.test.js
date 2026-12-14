@@ -25,6 +25,7 @@ import {
   completePreTransactionPhase,
   createPersistCopyTasks
 } from '~/src/services/file-persist-s3copy.js'
+import { createCachedRetrievalKeyVerifier } from '~/src/services/file-persist-service.js'
 import {
   checkFileStatus,
   getPresignedLink,
@@ -762,6 +763,105 @@ describe('Files service', () => {
       })
     })
 
+    it('should verify the retrieval key once for files that share a stored hash', async () => {
+      const files = ['file-1', 'file-2', 'file-3'].map((fileId) => ({
+        ...successfulFile,
+        fileId,
+        s3Key: `staging/${fileId}.txt`,
+        retrievalKey: 'sharedHash'
+      }))
+
+      jest.mocked(verify).mockResolvedValue(true)
+      jest.mocked(hash).mockResolvedValueOnce('newKeyHash')
+      jest
+        .mocked(repository.getByFileId)
+        .mockImplementation((fileId) =>
+          Promise.resolve(files.find((file) => file.fileId === fileId) ?? null)
+        )
+
+      await persistFiles(
+        files.map(({ fileId }) => ({
+          fileId,
+          initiatedRetrievalKey: 'test'
+        })),
+        newRetrievalKey
+      )
+
+      expect(verify).toHaveBeenCalledTimes(1)
+      expect(verify).toHaveBeenCalledWith('sharedHash', 'test')
+      expect(s3Mock).toHaveReceivedCommandTimes(CopyObjectCommand, 3)
+      expect(repository.updateRetrievalKeys).toHaveBeenCalledWith(
+        ['file-1', 'file-2', 'file-3'],
+        'newKeyHash',
+        false,
+        expect.any(Object)
+      )
+    })
+
+    it('should verify the retrieval key separately for each different stored hash', async () => {
+      const files = [
+        { fileId: 'file-1', retrievalKey: 'hashA' },
+        { fileId: 'file-2', retrievalKey: 'hashA' },
+        { fileId: 'file-3', retrievalKey: 'hashB' }
+      ].map((file) => ({
+        ...successfulFile,
+        ...file,
+        s3Key: `staging/${file.fileId}.txt`
+      }))
+
+      jest.mocked(verify).mockResolvedValue(true)
+      jest.mocked(hash).mockResolvedValueOnce('newKeyHash')
+      jest
+        .mocked(repository.getByFileId)
+        .mockImplementation((fileId) =>
+          Promise.resolve(files.find((file) => file.fileId === fileId) ?? null)
+        )
+
+      await persistFiles(
+        files.map(({ fileId }) => ({
+          fileId,
+          initiatedRetrievalKey: 'test'
+        })),
+        newRetrievalKey
+      )
+
+      expect(verify).toHaveBeenCalledTimes(2)
+      expect(verify).toHaveBeenCalledWith('hashA', 'test')
+      expect(verify).toHaveBeenCalledWith('hashB', 'test')
+    })
+
+    it('should reject every file that shares a stored hash when the retrieval key is wrong', async () => {
+      const files = ['file-1', 'file-2'].map((fileId) => ({
+        ...successfulFile,
+        fileId,
+        s3Key: `staging/${fileId}.txt`,
+        retrievalKey: 'sharedHash'
+      }))
+
+      jest.mocked(verify).mockResolvedValue(false)
+      jest
+        .mocked(repository.getByFileId)
+        .mockImplementation((fileId) =>
+          Promise.resolve(files.find((file) => file.fileId === fileId) ?? null)
+        )
+
+      await expect(
+        persistFiles(
+          files.map(({ fileId }) => ({
+            fileId,
+            initiatedRetrievalKey: 'wrong'
+          })),
+          newRetrievalKey
+        )
+      ).rejects.toThrow(
+        Boom.forbidden('Retrieval key for file file-1 is incorrect')
+      )
+
+      expect(verify).toHaveBeenCalledTimes(1)
+      expect(s3Mock).not.toHaveReceivedCommand(CopyObjectCommand)
+      expect(repository.updateRetrievalKeys).not.toHaveBeenCalled()
+    })
+
     it('should fail if one item in the batch fails', async () => {
       /** @type {FormFileUploadStatus} */
       const dummyData = {
@@ -1308,6 +1408,46 @@ describe('Files service', () => {
       await expect(submit(submitPayload)).rejects.toThrow(
         Boom.internal('Failed to save repeater files')
       )
+    })
+  })
+
+  describe('createCachedRetrievalKeyVerifier', () => {
+    it('should run argon2 once for repeated checks of the same hash and key', async () => {
+      jest.mocked(verify).mockResolvedValue(true)
+      const verifyRetrievalKey = createCachedRetrievalKeyVerifier()
+
+      const results = await Promise.all([
+        verifyRetrievalKey('hash', 'key'),
+        verifyRetrievalKey('hash', 'key'),
+        verifyRetrievalKey('hash', 'key')
+      ])
+
+      expect(results).toEqual([true, true, true])
+      expect(verify).toHaveBeenCalledTimes(1)
+    })
+
+    it('should run argon2 again when the hash or the key differs', async () => {
+      jest
+        .mocked(verify)
+        .mockImplementation((retrievalKeyHash, retrievalKey) =>
+          Promise.resolve(retrievalKeyHash === 'hash' && retrievalKey === 'key')
+        )
+      const verifyRetrievalKey = createCachedRetrievalKeyVerifier()
+
+      await expect(verifyRetrievalKey('hash', 'key')).resolves.toBe(true)
+      await expect(verifyRetrievalKey('hash', 'other-key')).resolves.toBe(false)
+      await expect(verifyRetrievalKey('other-hash', 'key')).resolves.toBe(false)
+
+      expect(verify).toHaveBeenCalledTimes(3)
+    })
+
+    it('should not share results between verifiers', async () => {
+      jest.mocked(verify).mockResolvedValue(true)
+
+      await createCachedRetrievalKeyVerifier()('hash', 'key')
+      await createCachedRetrievalKeyVerifier()('hash', 'key')
+
+      expect(verify).toHaveBeenCalledTimes(2)
     })
   })
 
