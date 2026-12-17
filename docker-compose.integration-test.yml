@@ -19,7 +19,8 @@ services:
       - forms_test_net
 
   localstack_test:
-    image: localstack/localstack:3.0.2
+    # 3.0.2 could not redrive a dead-letter queue (StartMessageMoveTask)
+    image: localstack/localstack:3.8.1
     container_name: localstack-test
     ports:
       - '4567:4566'
@@ -35,7 +36,12 @@ services:
       - '/tmp/localstack-test:/var/lib/localstack'
       - './test/integration/init-localstack.sh:/etc/localstack/init/ready.d/init-localstack.sh'
     healthcheck:
-      test: ['CMD', 'curl', 'localhost:4566']
+      # Healthy once init-localstack.sh has made the bucket and the queues
+      test:
+        [
+          'CMD-SHELL',
+          'curl -sf localhost:4566/_localstack/init/ready | grep -q ''"completed": true'''
+        ]
       interval: 5s
       start_period: 10s
       retries: 6
@@ -83,6 +89,49 @@ services:
       retries: 12
       start_period: 60s
 
+  # Stands in for forms-identity-ui, the identity provider of citizens. It is
+  # separate from the Defra one, as in production: each signs with its own
+  # key, which lets the app tell a citizen token from a Defra user token on a
+  # route that accepts both
+  oidc_citizen:
+    image: ghcr.io/soluto/oidc-server-mock:0.6.0
+    container_name: oidc-citizen-mock-test-submission
+    environment:
+      ISSUER: http://oidc_citizen:80
+      PORT: 80
+      USERS_CONFIGURATION_PATH: /data/users.yml
+      CLIENTS_CONFIGURATION_PATH: /data/clients.yml
+      API_SCOPES_INLINE: |
+        - Name: "forms-submission-api"
+      # The resource name is the audience of a citizen token, CITIZEN_VERIFY_AUD
+      API_RESOURCES_INLINE: |
+        - Name: "urn:defra:forms:forms-submission-api"
+          DisplayName: "Forms Submission API"
+          Scopes: ["forms-submission-api"]
+          UserClaims: ["email"]
+      SERVER_OPTIONS_INLINE: |
+        {
+          "IssuerUri": "http://oidc_citizen:80",
+          "AccessTokenJwtType": "JWT",
+          "Discovery": {
+            "ShowKeySet": true
+          }
+        }
+    volumes:
+      - ./test/integration/postman/oidc-citizen-config:/data:ro
+    networks:
+      - forms_test_net
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'wget -q --spider http://localhost:80/.well-known/openid-configuration || exit 1'
+        ]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 60s
+
   app_test:
     build:
       context: .
@@ -104,7 +153,8 @@ services:
       MONGO_DATABASE: forms-submission-api
       PORT: 3002
       NODE_ENV: production
-      ENTITLEMENT_URL: http://forms-entitlement-api-test:3004
+      # The stubs service stands in for forms-entitlement-api and forms-manager
+      ENTITLEMENT_URL: http://stubs_test:8080
       OIDC_JWKS_URI: 'http://oidc:80/.well-known/openid-configuration/jwks'
       OIDC_VERIFY_AUD: 'newman-test-client'
       OIDC_VERIFY_ISS: 'http://oidc:80'
@@ -112,31 +162,35 @@ services:
       COGNITO_JWKS_URI: 'http://oidc:80/.well-known/openid-configuration/jwks'
       COGNITO_CLIENT_IDS: '{}'
       COGNITO_VERIFY_ISS: 'http://oidc:80'
-      CITIZEN_JWKS_URI: 'http://oidc:80/.well-known/openid-configuration/jwks'
+      CITIZEN_JWKS_URI: 'http://oidc_citizen:80/.well-known/openid-configuration/jwks'
       CITIZEN_VERIFY_AUD: 'urn:defra:forms:forms-submission-api'
-      CITIZEN_VERIFY_ISS: 'http://oidc:80'
+      CITIZEN_VERIFY_ISS: 'http://oidc_citizen:80'
       # Mock S3 configuration for testing
       AWS_ACCESS_KEY_ID: 'test'
       AWS_SECRET_ACCESS_KEY: 'test'
       AWS_REGION: 'eu-west-2'
       S3_BUCKET: 'test-forms-submission-bucket'
       S3_ENDPOINT: 'http://localstack_test:4566'
-      SQS_ENDPOINT: http://localstack.test:4566
-      SAVE_AND_EXIT_QUEUE_URL: http://sqs.eu-west-2.127.0.0.1:4566/000000000000/forms_submission_events
-      SUBMISSION_QUEUE_URL: http://sqs.eu-west-2.127.0.0.1:4566/000000000000/forms_submission
+      SQS_ENDPOINT: http://localstack_test:4566
+      SAVE_AND_EXIT_QUEUE_URL: http://localstack_test:4566/000000000000/forms_submission_events
+      SUBMISSION_QUEUE_URL: http://localstack_test:4566/000000000000/forms_submission
       FORM_SUBMISSIONS_SQS_DLQ_ARN: arn:aws:sqs:eu-west-2:000000000000:forms_submission-deadletter
       SAVE_AND_EXIT_SQS_DLQ_ARN: arn:aws:sqs:eu-west-2:000000000000:forms_submission_events-deadletter
       RECEIVE_MESSAGE_TIMEOUT_MS: 5000
       SQS_MAX_NUMBER_OF_MESSAGES: 10
       SQS_VISIBILITY_TIMEOUT: 1
       SAVE_AND_EXIT_EXPIRY_IN_DAYS: 28
+      SUBMISSION_EXPIRY_IN_MONTHS: 18
+      REFERENCE_NUMBER_EXPIRY_IN_MONTHS: 18
       EMAIL_USERS_EXPIRING_SOON_SAVED_FOR_LATER_LINK_ENABLED: false
       EMAIL_USERS_EXPIRING_SOON_SAVED_FOR_LATER_LINK_CRON: '0 3 * * *'
       EMAIL_USERS_EXPIRING_SOON_SAVED_FOR_LATER_LINK_EXPIRY_WINDOW_HOURS: 8
       EMAIL_USERS_EXPIRING_SOON_SAVED_FOR_LATER_LINK_MINIMUM_HOURS_REMAINING: 4
       LOADED_PREFIX: 'loaded'
       DESIGNER_URL: 'http://localhost:3000'
-      MANAGER_URL: 'http://localhost:3001'
+      MANAGER_URL: 'http://stubs_test:8080'
+      # The integration tests link submissions of this form to a citizen
+      SUBMISSION_LINKING_ALLOWED_FORMS: '[{"formId":"6650a0000000000000000001","formName":"Integration test form"}]'
       NOTIFY_API_KEY: 'dummy'
       NOTIFY_REPLY_TO_ID: 'dummy'
       NOTIFY_TEMPLATE_ID: 'dummy'
@@ -147,7 +201,27 @@ services:
         condition: service_healthy
       oidc:
         condition: service_started
+      oidc_citizen:
+        condition: service_started
+      stubs_test:
+        condition: service_healthy
     command: ['npm', 'start', '--ignore-scripts']
+    networks:
+      - forms_test_net
+
+  # Stubs of the APIs the app calls: forms-entitlement-api (the scopes of a
+  # user) and forms-manager (the metadata of a form)
+  stubs_test:
+    image: wiremock/wiremock:3.13.2
+    container_name: forms-submission-api-stubs-test
+    command: ['--disable-banner']
+    volumes:
+      - ./test/integration/stubs:/home/wiremock:ro
+    healthcheck:
+      test: ['CMD', 'curl', '-sf', 'http://localhost:8080/__admin/health']
+      interval: 5s
+      start_period: 5s
+      retries: 12
     networks:
       - forms_test_net
 

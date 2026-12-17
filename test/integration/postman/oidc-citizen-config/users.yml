@@ -1,0 +1,14 @@
+# Two citizens, to check that one cannot read the records of the other. Their
+# emails are on the test domain, so the app sends them no Notify email
+- SubjectId: "c1712e40-7a1f-4b6e-9d2c-0000000000a1"
+  Username: "newman-citizen-one"
+  Password: "newman-mock-password"
+  Claims:
+    - Type: "email"
+      Value: "citizen.one@example.forms.defra.gov.uk"
+- SubjectId: "c1712e40-7a1f-4b6e-9d2c-0000000000b2"
+  Username: "newman-citizen-two"
+  Password: "newman-mock-password"
+  Claims:
+    - Type: "email"
+      Value: "citizen.two@example.forms.defra.gov.uk"

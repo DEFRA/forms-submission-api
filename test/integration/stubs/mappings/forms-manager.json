@@ -1,0 +1,37 @@
+{
+  "mappings": [
+    {
+      "name": "forms-manager: the metadata of the integration test form",
+      "request": {
+        "method": "GET",
+        "urlPath": "/forms/6650a0000000000000000001"
+      },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "id": "6650a0000000000000000001",
+          "slug": "integration-test-form",
+          "title": "Integration test form",
+          "organisation": "Defra",
+          "teamName": "Defra Forms",
+          "teamEmail": "defraforms@defra.gov.uk",
+          "offline": false,
+          "privacyNoticeType": "link",
+          "privacyNoticeUrl": "https://www.gov.uk/help/privacy-notice",
+          "privacyNoticeText": "",
+          "createdAt": "2026-01-01T00:00:00.000Z",
+          "createdBy": { "id": "newman", "displayName": "Newman" },
+          "updatedAt": "2026-01-01T00:00:00.000Z",
+          "updatedBy": { "id": "newman", "displayName": "Newman" },
+          "live": {
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "createdBy": { "id": "newman", "displayName": "Newman" },
+            "updatedAt": "2026-01-01T00:00:00.000Z",
+            "updatedBy": { "id": "newman", "displayName": "Newman" }
+          }
+        }
+      }
+    }
+  ]
+}
