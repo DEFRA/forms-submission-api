@@ -102,7 +102,7 @@ npm run
 
 ## Integration Tests
 
-The integration tests use Docker Compose to create a complete testing environment with MongoDB, LocalStack (for S3 emulation), OIDC mock server, and Newman (Postman CLI) for API testing.
+The integration tests use Docker Compose to create a complete testing environment with MongoDB, LocalStack (for S3 and SQS emulation), two OIDC mock servers, WireMock stubs of the APIs the app calls, and Newman (Postman CLI) for API testing.
 
 ### Prerequisites
 
@@ -121,7 +121,7 @@ npm run test:integration
 
 This command will:
 
-1. Start all required services (MongoDB, OIDC mock, app)
+1. Build the app image and start all required services
 2. Wait for services to be ready
 3. Run the Postman collection tests
 4. Clean up all services
@@ -168,16 +168,25 @@ The integration tests verify all the key functionality of the forms-submission-a
 3. **File Status Check** - Tests file existence verification (`GET /file/{fileId}`)
 4. **Presigned Link Generation** - Tests secure file access (`POST /file/link`)
 5. **File Persistence** - Tests moving files from 7-day to 30-day storage (`POST /files/persist`)
-6. **Form Submission** - Tests complete form submission flow (`POST /submit`)
+6. **Form Submission** - Tests the form submission flow, with repeaters and with an invalid payload (`POST /submit`)
 7. **Error Handling** - Tests validation failures and invalid requests
 8. **Batch Operations** - Tests multiple file handling
+9. **Submission Records** - Sends a submission message to the queue, then reads the stored record by reference number (`GET /submission/{referenceNumber}`) and by public retrieval ID (`GET /submission/retrieve/{retrievalId}`). A citizen can read only their own submissions. Also the reports (`GET /report/timeline`, `GET /report/earliest-submission`) and reference numbers (`POST /submission/generate-reference-number`)
+10. **Linking Submissions** - A signed-in citizen links the submissions made with their email (`POST /form/submissions/link`)
+11. **Sign In To Save** - Sends a `RUNNER_SAVE_AND_EXIT_V2` message to the queue, then a citizen lists, opens and deletes their saved form (`/save-and-exit/records`, `GET /form/records`). The old magic-link save and exit is not tested
+12. **Admin Dead-Letter Queues** - A submission message the app cannot process moves to the dead-letter queue. A user with the `dead-letter-queues` scope views it, resubmits a fixed copy, deletes it and redrives the queue (`/admin/deadletter/...`)
+
+The tests that read from a queue retry for up to a minute or so, until the app has processed the message.
 
 ### Test Environment Details
 
 The integration test environment includes:
 
 - **MongoDB**: Replica set configuration for transaction support
-- **OIDC Mock Server**: Authentication provider for secure endpoints
+- **LocalStack**: The S3 bucket and the SQS queues, with their dead-letter queues, made by `test/integration/init-localstack.sh`
+- **OIDC Mock Server** (`oidc`): The identity provider of Defra users (`test/integration/postman/oidc-config`)
+- **Citizen OIDC Mock Server** (`oidc_citizen`): Stands in for forms-identity-ui, the identity provider of citizens (`test/integration/postman/oidc-citizen-config`). It is separate from the Defra one, as in production, so the two sign their tokens with different keys
+- **Stubs** (`stubs_test`): WireMock stubs of forms-entitlement-api (the scopes of a user) and forms-manager (the metadata of a form), in `test/integration/stubs`
 - **Newman**: Postman CLI for running API test collections
 
 ### Test Reports
@@ -192,7 +201,7 @@ When running on the main branch, HTML reports are generated:
 
 #### Common Issues:
 
-1. **Port conflicts**: The tests use ports 3002 (API), 5556, and 27018. Make sure these are available.
+1. **Port conflicts**: The tests use ports 3002 (API), 4567, 5556, and 27018. Make sure these are available.
 
 2. **Docker resources**: The integration tests require sufficient Docker resources. Increase Docker memory if needed.
 
@@ -211,7 +220,7 @@ To view service logs:
 docker compose -f docker-compose.integration-test.yml logs [service_name]
 ```
 
-Available services: `mongo_test`, `oidc`, `app_test`, `newman`
+Available services: `mongo_test`, `localstack_test`, `oidc`, `oidc_citizen`, `stubs_test`, `app_test`, `newman`
 
 ### Database Migrations
 

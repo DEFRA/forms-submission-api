@@ -555,6 +555,2745 @@
           "path": ["file", "{{orphaned_file_id}}"]
         }
       }
+    },
+    {
+      "name": "Form submission",
+      "description": "POST /submit with repeaters and with an invalid payload.",
+      "item": [
+        {
+          "name": "Form Submission - With Repeaters",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('A file is created for the main answers and for each repeater', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const { result } = pm.response.json();",
+                  "    pm.expect(result.files.main).to.be.a('string');",
+                  "    pm.expect(result.files.repeaters.pets).to.be.a('string');",
+                  "    pm.expect(result.files.repeaters.pets).to.not.eql(result.files.main);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{root}}/submit",
+              "host": ["{{root}}"],
+              "path": ["submit"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sessionId\": \"test-session-{{$timestamp}}\",\n  \"retrievalKey\": \"submission-key-{{$timestamp}}\",\n  \"main\": [\n    {\n      \"name\": \"fullName\",\n      \"title\": \"Full name\",\n      \"value\": \"Test User\"\n    }\n  ],\n  \"repeaters\": [\n    {\n      \"name\": \"pets\",\n      \"title\": \"Pets\",\n      \"value\": [\n        [\n          {\n            \"name\": \"petName\",\n            \"title\": \"Pet name\",\n            \"value\": \"Rex\"\n          }\n        ],\n        [\n          {\n            \"name\": \"petName\",\n            \"title\": \"Pet name\",\n            \"value\": \"Tiddles\"\n          }\n        ]\n      ]\n    }\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "Form Submission - Validation Failure",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"A payload without main answers is rejected\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{root}}/submit",
+              "host": ["{{root}}"],
+              "path": ["submit"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sessionId\": \"test-session-{{$timestamp}}\",\n  \"retrievalKey\": \"submission-key-{{$timestamp}}\",\n  \"repeaters\": []\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Access tokens",
+      "description": "Tokens for two citizens and for a Defra user without scopes. The collection pre-request script gets the token of the newman service account.",
+      "item": [
+        {
+          "name": "Get Citizen One Access Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('The identity provider issues an access token', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().access_token).to.be.a('string');",
+                  "});",
+                  "",
+                  "pm.collectionVariables.set('citizen_one_token', pm.response.json().access_token);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{citizenTokenUrl}}",
+              "host": ["{{citizenTokenUrl}}"]
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "newman-citizen-one",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{password}}",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "newman-citizen-client",
+                  "type": "text"
+                },
+                {
+                  "key": "client_secret",
+                  "value": "newman-citizen-secret",
+                  "type": "text"
+                },
+                {
+                  "key": "scope",
+                  "value": "openid email forms-submission-api",
+                  "type": "text"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Citizen Two Access Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('The identity provider issues an access token', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().access_token).to.be.a('string');",
+                  "});",
+                  "",
+                  "pm.collectionVariables.set('citizen_two_token', pm.response.json().access_token);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{citizenTokenUrl}}",
+              "host": ["{{citizenTokenUrl}}"]
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "newman-citizen-two",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{password}}",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "newman-citizen-client",
+                  "type": "text"
+                },
+                {
+                  "key": "client_secret",
+                  "value": "newman-citizen-secret",
+                  "type": "text"
+                },
+                {
+                  "key": "scope",
+                  "value": "openid email forms-submission-api",
+                  "type": "text"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Access Token Without Scopes",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('The identity provider issues an access token', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().access_token).to.be.a('string');",
+                  "});",
+                  "",
+                  "pm.collectionVariables.set('no_scopes_token', pm.response.json().access_token);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{accessTokenUrl}}",
+              "host": ["{{accessTokenUrl}}"]
+            },
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "password",
+                  "type": "text"
+                },
+                {
+                  "key": "username",
+                  "value": "newman-no-scopes",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{password}}",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{clientId}}",
+                  "type": "text"
+                },
+                {
+                  "key": "client_secret",
+                  "value": "{{clientSecret}}",
+                  "type": "text"
+                },
+                {
+                  "key": "scope",
+                  "value": "{{scope}}",
+                  "type": "text"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Submission records",
+      "description": "A submission message on the queue becomes a record, read by reference number (Defra user or the citizen who owns it) and by public retrieval ID. Also the reports.",
+      "item": [
+        {
+          "name": "Generate Reference Number",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('A reference number is generated with the prefix', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const { referenceNumber } = pm.response.json();",
+                  "    pm.expect(referenceNumber).to.match(/^ITS-[A-Z0-9]{3}-[A-Z0-9]{3}$/);",
+                  "    pm.collectionVariables.set('submission_reference', referenceNumber);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{root}}/submission/generate-reference-number?prefix=ITS",
+              "host": ["{{root}}"],
+              "path": ["submission", "generate-reference-number"],
+              "query": [
+                {
+                  "key": "prefix",
+                  "value": "ITS"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Queue Submission Message",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "",
+                  "",
+                  "// A submission message as forms-runner publishes it, for the test form",
+                  "function submissionMessage(referenceNumber, publicRetrievalId) {",
+                  "    return {",
+                  "        meta: {",
+                  "            schemaVersion: 1,",
+                  "            timestamp: new Date().toISOString(),",
+                  "            referenceNumber,",
+                  "            formName: 'Integration test form',",
+                  "            formId: pm.collectionVariables.get('test_form_id'),",
+                  "            formSlug: 'integration-test-form',",
+                  "            status: 'live',",
+                  "            isPreview: false,",
+                  "            notificationEmail: 'integration.tests@defra.gov.uk'",
+                  "        },",
+                  "        data: {",
+                  "            main: { fullName: 'Test Citizen' },",
+                  "            repeaters: {},",
+                  "            files: {}",
+                  "        },",
+                  "        result: {",
+                  "            files: { main: '6f1d2c3b-0000-4000-8000-000000000001', repeaters: {} }",
+                  "        },",
+                  "        publicRetrievalId",
+                  "    };",
+                  "}",
+                  "",
+                  "const publicRetrievalId = pm.variables.replaceIn('{{$guid}}');",
+                  "pm.collectionVariables.set('submission_retrieval_id', publicRetrievalId);",
+                  "",
+                  "const message = submissionMessage(",
+                  "    pm.collectionVariables.get('submission_reference'),",
+                  "    publicRetrievalId",
+                  ");",
+                  "",
+                  "// Submitted by citizen one while signed in",
+                  "message.meta.auth = {",
+                  "    sub: pm.collectionVariables.get('citizen_one_sub'),",
+                  "    issuer: pm.collectionVariables.get('citizen_issuer')",
+                  "};",
+                  "",
+                  "",
+                  "pm.variables.set('sqs_request', JSON.stringify({",
+                  "    QueueUrl: pm.collectionVariables.get('sqsRoot') + '/000000000000/forms_submission',",
+                  "    MessageBody: JSON.stringify(message)",
+                  "}));"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('The queue accepts the message', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().MessageId).to.be.a('string');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-amz-json-1.0"
+              },
+              {
+                "key": "X-Amz-Target",
+                "value": "AmazonSQS.SendMessage"
+              },
+              {
+                "key": "Authorization",
+                "value": "AWS4-HMAC-SHA256 Credential=test/20260101/eu-west-2/sqs/aws4_request, SignedHeaders=host, Signature=integration-test"
+              }
+            ],
+            "url": {
+              "raw": "{{sqsRoot}}/",
+              "host": ["{{sqsRoot}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{sqs_request}}"
+            }
+          }
+        },
+        {
+          "name": "Get Submission By Reference",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "// Wait between tries of this request",
+                  "if (Number(pm.collectionVariables.get('poll_attempt')) > 0) {",
+                  "    setTimeout(() => {}, 2000);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const attempt = Number(pm.collectionVariables.get('poll_attempt'));",
+                  "const ready = (() => {",
+                  "    return pm.response.code === 200;",
+                  "})();",
+                  "",
+                  "if (!ready && attempt < 30) {",
+                  "    pm.collectionVariables.set('poll_attempt', attempt + 1);",
+                  "    pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "    pm.collectionVariables.set('poll_attempt', 0);",
+                  "",
+                  "    pm.test('The app stores the submission from the queue', function () {",
+                  "        pm.response.to.have.status(200);",
+                  "        const record = pm.response.json();",
+                  "        pm.expect(record.meta.referenceNumber).to.eql(pm.collectionVariables.get('submission_reference'));",
+                  "        pm.expect(record.meta.formId).to.eql(pm.collectionVariables.get('test_form_id'));",
+                  "        pm.expect(record.publicRetrievalId).to.eql(pm.collectionVariables.get('submission_retrieval_id'));",
+                  "        pm.expect(record.data.main.fullName).to.eql('Test Citizen');",
+                  "        pm.expect(new Date(record.expireAt)).to.be.above(new Date(record.recordCreatedAt));",
+                  "    });",
+                  "",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{root}}/submission/{{submission_reference}}",
+              "host": ["{{root}}"],
+              "path": ["submission", "{{submission_reference}}"]
+            }
+          }
+        },
+        {
+          "name": "Get Submission By Reference - No Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"A request without a token is refused\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{root}}/submission/{{submission_reference}}",
+              "host": ["{{root}}"],
+              "path": ["submission", "{{submission_reference}}"]
+            }
+          }
+        },
+        {
+          "name": "Get Submission By Reference - Not Found",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"An unknown reference number is not found\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{root}}/submission/ITS-000-000",
+              "host": ["{{root}}"],
+              "path": ["submission", "ITS-000-000"]
+            }
+          }
+        },
+        {
+          "name": "Get Submission By Reference - Owning Citizen",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('The citizen who submitted the form can read it', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().meta.referenceNumber).to.eql(pm.collectionVariables.get('submission_reference'));",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{citizen_one_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{root}}/submission/{{submission_reference}}",
+              "host": ["{{root}}"],
+              "path": ["submission", "{{submission_reference}}"]
+            }
+          }
+        },
+        {
+          "name": "Get Submission By Reference - Other Citizen",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Another citizen cannot read the citizen's submission\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{citizen_two_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{root}}/submission/{{submission_reference}}",
+              "host": ["{{root}}"],
+              "path": ["submission", "{{submission_reference}}"]
+            }
+          }
+        },
+        {
+          "name": "Retrieve Submission By Retrieval Id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('The submission is found by its public retrieval ID', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().meta.referenceNumber).to.eql(pm.collectionVariables.get('submission_reference'));",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{root}}/submission/retrieve/{{submission_retrieval_id}}",
+              "host": ["{{root}}"],
+              "path": ["submission", "retrieve", "{{submission_retrieval_id}}"]
+            }
+          }
+        },
+        {
+          "name": "Retrieve Submission By Retrieval Id - Citizen Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Only a Defra user can retrieve by retrieval ID\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{citizen_one_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{root}}/submission/retrieve/{{submission_retrieval_id}}",
+              "host": ["{{root}}"],
+              "path": ["submission", "retrieve", "{{submission_retrieval_id}}"]
+            }
+          }
+        },
+        {
+          "name": "Retrieve Submission By Retrieval Id - Not Found",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"An unknown retrieval ID is not found\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{root}}/submission/retrieve/{{$guid}}",
+              "host": ["{{root}}"],
+              "path": ["submission", "retrieve", "{{$guid}}"]
+            }
+          }
+        },
+        {
+          "name": "Earliest Submission Report",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('The earliest submission date is today, as the database is new', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const { earliestDate } = pm.response.json();",
+                  "    pm.expect(earliestDate).to.be.a('string');",
+                  "    pm.expect(earliestDate.substring(0, 10)).to.eql(new Date().toISOString().substring(0, 10));",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{root}}/report/earliest-submission",
+              "host": ["{{root}}"],
+              "path": ["report", "earliest-submission"]
+            }
+          }
+        },
+        {
+          "name": "Timeline Report",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.variables.set('report_date', new Date().toISOString().substring(0, 10));"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Today's timeline counts the live submissions of the test form\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const { timeline } = pm.response.json();",
+                  "    const metric = timeline.find((item) =>",
+                  "        item.formId === pm.collectionVariables.get('test_form_id') &&",
+                  "        item.formStatus === 'live' &&",
+                  "        item.metricName === 'Submissions'",
+                  "    );",
+                  "    pm.expect(metric, JSON.stringify(timeline)).to.be.an('object');",
+                  "    pm.expect(metric.metricValue).to.be.at.least(1);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{root}}/report/timeline?date={{report_date}}",
+              "host": ["{{root}}"],
+              "path": ["report", "timeline"],
+              "query": [
+                {
+                  "key": "date",
+                  "value": "{{report_date}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Timeline Report - Missing Date",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"A timeline request without a date is rejected\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{root}}/report/timeline",
+              "host": ["{{root}}"],
+              "path": ["report", "timeline"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Linking submissions to a citizen",
+      "description": "A citizen who signs in claims the submissions made with their email before they had an account.",
+      "item": [
+        {
+          "name": "Generate Reference Number For Linking",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('A reference number is generated with the prefix', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const { referenceNumber } = pm.response.json();",
+                  "    pm.expect(referenceNumber).to.match(/^ITL-[A-Z0-9]{3}-[A-Z0-9]{3}$/);",
+                  "    pm.collectionVariables.set('link_reference', referenceNumber);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{root}}/submission/generate-reference-number?prefix=ITL",
+              "host": ["{{root}}"],
+              "path": ["submission", "generate-reference-number"],
+              "query": [
+                {
+                  "key": "prefix",
+                  "value": "ITL"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Queue Submission Message Without Account",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "",
+                  "",
+                  "// A submission message as forms-runner publishes it, for the test form",
+                  "function submissionMessage(referenceNumber, publicRetrievalId) {",
+                  "    return {",
+                  "        meta: {",
+                  "            schemaVersion: 1,",
+                  "            timestamp: new Date().toISOString(),",
+                  "            referenceNumber,",
+                  "            formName: 'Integration test form',",
+                  "            formId: pm.collectionVariables.get('test_form_id'),",
+                  "            formSlug: 'integration-test-form',",
+                  "            status: 'live',",
+                  "            isPreview: false,",
+                  "            notificationEmail: 'integration.tests@defra.gov.uk'",
+                  "        },",
+                  "        data: {",
+                  "            main: { fullName: 'Test Citizen' },",
+                  "            repeaters: {},",
+                  "            files: {}",
+                  "        },",
+                  "        result: {",
+                  "            files: { main: '6f1d2c3b-0000-4000-8000-000000000001', repeaters: {} }",
+                  "        },",
+                  "        publicRetrievalId",
+                  "    };",
+                  "}",
+                  "",
+                  "const message = submissionMessage(",
+                  "    pm.collectionVariables.get('link_reference'),",
+                  "    pm.variables.replaceIn('{{$guid}}')",
+                  ");",
+                  "",
+                  "// Submitted without signing in, with citizen one's email in other letter",
+                  "// case, as the match is case-insensitive",
+                  "message.meta.custom = {",
+                  "    userConfirmationEmail: pm.collectionVariables.get('citizen_one_email').toUpperCase()",
+                  "};",
+                  "",
+                  "",
+                  "pm.variables.set('sqs_request', JSON.stringify({",
+                  "    QueueUrl: pm.collectionVariables.get('sqsRoot') + '/000000000000/forms_submission',",
+                  "    MessageBody: JSON.stringify(message)",
+                  "}));"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('The queue accepts the message', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().MessageId).to.be.a('string');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-amz-json-1.0"
+              },
+              {
+                "key": "X-Amz-Target",
+                "value": "AmazonSQS.SendMessage"
+              },
+              {
+                "key": "Authorization",
+                "value": "AWS4-HMAC-SHA256 Credential=test/20260101/eu-west-2/sqs/aws4_request, SignedHeaders=host, Signature=integration-test"
+              }
+            ],
+            "url": {
+              "raw": "{{sqsRoot}}/",
+              "host": ["{{sqsRoot}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{sqs_request}}"
+            }
+          }
+        },
+        {
+          "name": "Get Unlinked Submission",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "// Wait between tries of this request",
+                  "if (Number(pm.collectionVariables.get('poll_attempt')) > 0) {",
+                  "    setTimeout(() => {}, 2000);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const attempt = Number(pm.collectionVariables.get('poll_attempt'));",
+                  "const ready = (() => {",
+                  "    return pm.response.code === 200;",
+                  "})();",
+                  "",
+                  "if (!ready && attempt < 30) {",
+                  "    pm.collectionVariables.set('poll_attempt', attempt + 1);",
+                  "    pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "    pm.collectionVariables.set('poll_attempt', 0);",
+                  "",
+                  "    pm.test('The submission is stored without an account', function () {",
+                  "        pm.response.to.have.status(200);",
+                  "        pm.expect(pm.response.json().meta.auth).to.be.undefined;",
+                  "    });",
+                  "",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{root}}/submission/{{link_reference}}",
+              "host": ["{{root}}"],
+              "path": ["submission", "{{link_reference}}"]
+            }
+          }
+        },
+        {
+          "name": "Link Submissions - Citizen One",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"The submission made with the citizen's email is linked\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().linked).to.eql(1);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{citizen_one_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{root}}/form/submissions/link",
+              "host": ["{{root}}"],
+              "path": ["form", "submissions", "link"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"formId\": \"{{test_form_id}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Link Submissions - Again",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Linking again links nothing more', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().linked).to.eql(0);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{citizen_one_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{root}}/form/submissions/link",
+              "host": ["{{root}}"],
+              "path": ["form", "submissions", "link"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"formId\": \"{{test_form_id}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Link Submissions - Form Not Allowed",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"A form missing from SUBMISSION_LINKING_ALLOWED_FORMS is refused\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{citizen_one_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{root}}/form/submissions/link",
+              "host": ["{{root}}"],
+              "path": ["form", "submissions", "link"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"formId\": \"{{other_form_id}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Link Submissions - No Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"A request without a token is refused\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{root}}/form/submissions/link",
+              "host": ["{{root}}"],
+              "path": ["form", "submissions", "link"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"formId\": \"{{test_form_id}}\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Get Linked Submission - Citizen One",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('The citizen can now read the linked submission', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().meta.auth).to.eql({",
+                  "        sub: pm.collectionVariables.get('citizen_one_sub'),",
+                  "        issuer: pm.collectionVariables.get('citizen_issuer')",
+                  "    });",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{citizen_one_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{root}}/submission/{{link_reference}}",
+              "host": ["{{root}}"],
+              "path": ["submission", "{{link_reference}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sign in to save",
+      "description": "A signed-in citizen saves their progress (a RUNNER_SAVE_AND_EXIT_V2 message), lists and opens their saved forms, and deletes one. The old magic-link save and exit is not tested, as it is being removed.",
+      "item": [
+        {
+          "name": "Queue Sign In To Save Message",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "",
+                  "const now = new Date().toISOString();",
+                  "const state = { fullName: 'Test Citizen', $$__referenceNumber: 'ITS-SAV-ED1' };",
+                  "pm.collectionVariables.set('saved_state', JSON.stringify(state));",
+                  "",
+                  "const message = {",
+                  "    schemaVersion: 1,",
+                  "    category: 'RUNNER',",
+                  "    source: 'FORMS_RUNNER',",
+                  "    type: 'RUNNER_SAVE_AND_EXIT_V2',",
+                  "    createdAt: now,",
+                  "    messageCreatedAt: now,",
+                  "    data: {",
+                  "        form: {",
+                  "            id: pm.collectionVariables.get('test_form_id'),",
+                  "            title: 'Integration test form',",
+                  "            status: 'live',",
+                  "            isPreview: false,",
+                  "            baseUrl: 'http://localhost:3009'",
+                  "        },",
+                  "        email: pm.collectionVariables.get('citizen_one_email'),",
+                  "        auth: {",
+                  "            sub: pm.collectionVariables.get('citizen_one_sub'),",
+                  "            issuer: pm.collectionVariables.get('citizen_issuer')",
+                  "        },",
+                  "        state,",
+                  "        magicLinkGroupId: pm.variables.replaceIn('{{$guid}}')",
+                  "    }",
+                  "};",
+                  "",
+                  "",
+                  "pm.variables.set('sqs_request', JSON.stringify({",
+                  "    QueueUrl: pm.collectionVariables.get('sqsRoot') + '/000000000000/forms_submission_events',",
+                  "    MessageBody: JSON.stringify(message)",
+                  "}));"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('The queue accepts the message', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().MessageId).to.be.a('string');",
+                  "});",
+                  "",
+                  "// The app uses the message ID as the link to the saved form",
+                  "pm.collectionVariables.set('saved_link', pm.response.json().MessageId);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-amz-json-1.0"
+              },
+              {
+                "key": "X-Amz-Target",
+                "value": "AmazonSQS.SendMessage"
+              },
+              {
+                "key": "Authorization",
+                "value": "AWS4-HMAC-SHA256 Credential=test/20260101/eu-west-2/sqs/aws4_request, SignedHeaders=host, Signature=integration-test"
+              }
+            ],
+            "url": {
+              "raw": "{{sqsRoot}}/",
+              "host": ["{{sqsRoot}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{sqs_request}}"
+            }
+          }
+        },
+        {
+          "name": "Get Saved Forms - Citizen One",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "// Wait between tries of this request",
+                  "if (Number(pm.collectionVariables.get('poll_attempt')) > 0) {",
+                  "    setTimeout(() => {}, 2000);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const attempt = Number(pm.collectionVariables.get('poll_attempt'));",
+                  "const ready = (() => {",
+                  "    return pm.response.code === 200 &&",
+                  "        pm.response.json().some((record) => record.magicLinkId === pm.collectionVariables.get('saved_link'));",
+                  "})();",
+                  "",
+                  "if (!ready && attempt < 30) {",
+                  "    pm.collectionVariables.set('poll_attempt', attempt + 1);",
+                  "    pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "    pm.collectionVariables.set('poll_attempt', 0);",
+                  "",
+                  "    pm.test(\"The citizen's saved form is listed\", function () {",
+                  "        pm.response.to.have.status(200);",
+                  "        const record = pm.response.json().find((item) => item.magicLinkId === pm.collectionVariables.get('saved_link'));",
+                  "        pm.expect(record, JSON.stringify(pm.response.json())).to.be.an('object');",
+                  "        pm.expect(record.formTitle).to.eql('Integration test form');",
+                  "        pm.expect(record.referenceNumber).to.eql('ITS-SAV-ED1');",
+                  "        pm.expect(new Date(record.expireAt)).to.be.above(new Date());",
+                  "    });",
+                  "",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{citizen_one_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{root}}/save-and-exit/records?formId={{test_form_id}}",
+              "host": ["{{root}}"],
+              "path": ["save-and-exit", "records"],
+              "query": [
+                {
+                  "key": "formId",
+                  "value": "{{test_form_id}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Saved Forms - Citizen Two",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Another citizen does not see the citizen's saved form\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json()).to.eql([]);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{citizen_two_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{root}}/save-and-exit/records?formId={{test_form_id}}",
+              "host": ["{{root}}"],
+              "path": ["save-and-exit", "records"],
+              "query": [
+                {
+                  "key": "formId",
+                  "value": "{{test_form_id}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Saved Forms - No Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"A request without a token is refused\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{root}}/save-and-exit/records?formId={{test_form_id}}",
+              "host": ["{{root}}"],
+              "path": ["save-and-exit", "records"],
+              "query": [
+                {
+                  "key": "formId",
+                  "value": "{{test_form_id}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Saved Forms - Defra User Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"A token for another audience is refused\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{root}}/save-and-exit/records?formId={{test_form_id}}",
+              "host": ["{{root}}"],
+              "path": ["save-and-exit", "records"],
+              "query": [
+                {
+                  "key": "formId",
+                  "value": "{{test_form_id}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Saved Form - Citizen One",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('The citizen gets the answers they saved', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().state).to.eql(JSON.parse(pm.collectionVariables.get('saved_state')));",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{citizen_one_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{root}}/save-and-exit/records/{{saved_link}}",
+              "host": ["{{root}}"],
+              "path": ["save-and-exit", "records", "{{saved_link}}"]
+            }
+          }
+        },
+        {
+          "name": "Get Saved Form - Citizen Two",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Another citizen cannot open the citizen's saved form\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{citizen_two_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{root}}/save-and-exit/records/{{saved_link}}",
+              "host": ["{{root}}"],
+              "path": ["save-and-exit", "records", "{{saved_link}}"]
+            }
+          }
+        },
+        {
+          "name": "Get Form Records - Citizen One",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"The citizen's records list the saved form first, then their submissions\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const rows = pm.response.json();",
+                  "    pm.expect(rows[0].status).to.eql('inProgress');",
+                  "    pm.expect(rows[0].magicLinkId).to.eql(pm.collectionVariables.get('saved_link'));",
+                  "",
+                  "    const submitted = rows.filter((row) => row.status === 'submitted').map((row) => row.referenceNumber);",
+                  "    pm.expect(submitted).to.have.members([",
+                  "        pm.collectionVariables.get('submission_reference'),",
+                  "        pm.collectionVariables.get('link_reference')",
+                  "    ]);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{citizen_one_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{root}}/form/records?formId={{test_form_id}}",
+              "host": ["{{root}}"],
+              "path": ["form", "records"],
+              "query": [
+                {
+                  "key": "formId",
+                  "value": "{{test_form_id}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete Saved Form - Citizen Two",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Another citizen cannot delete the citizen's saved form\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{citizen_two_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{root}}/save-and-exit/records/{{saved_link}}",
+              "host": ["{{root}}"],
+              "path": ["save-and-exit", "records", "{{saved_link}}"]
+            }
+          }
+        },
+        {
+          "name": "Delete Saved Form - Invalid Link",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"A link that is not a UUID is rejected\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{citizen_one_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{root}}/save-and-exit/records/not-a-uuid",
+              "host": ["{{root}}"],
+              "path": ["save-and-exit", "records", "not-a-uuid"]
+            }
+          }
+        },
+        {
+          "name": "Delete Saved Form - Citizen One",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('The citizen deletes their saved form', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json()).to.eql({ matched: true, modified: true });",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{citizen_one_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{root}}/save-and-exit/records/{{saved_link}}",
+              "host": ["{{root}}"],
+              "path": ["save-and-exit", "records", "{{saved_link}}"]
+            }
+          }
+        },
+        {
+          "name": "Get Form Records After Delete",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('The deleted saved form is shown as deleted', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const row = pm.response.json().find((item) => item.magicLinkId === pm.collectionVariables.get('saved_link'));",
+                  "    pm.expect(row.status).to.eql('deleted');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{citizen_one_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{root}}/form/records?formId={{test_form_id}}",
+              "host": ["{{root}}"],
+              "path": ["form", "records"],
+              "query": [
+                {
+                  "key": "formId",
+                  "value": "{{test_form_id}}"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin dead-letter queues",
+      "description": "A submission message the app cannot process moves to the dead-letter queue after 3 tries. A user with the dead-letter-queues scope views it, resubmits a fixed copy, deletes it and redrives the queue.",
+      "item": [
+        {
+          "name": "Generate Reference Number For Dead Letter",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('A reference number is generated with the prefix', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const { referenceNumber } = pm.response.json();",
+                  "    pm.expect(referenceNumber).to.match(/^ITD-[A-Z0-9]{3}-[A-Z0-9]{3}$/);",
+                  "    pm.collectionVariables.set('dlq_reference', referenceNumber);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{root}}/submission/generate-reference-number?prefix=ITD",
+              "host": ["{{root}}"],
+              "path": ["submission", "generate-reference-number"],
+              "query": [
+                {
+                  "key": "prefix",
+                  "value": "ITD"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Queue Invalid Submission Message",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "",
+                  "",
+                  "// A submission message as forms-runner publishes it, for the test form",
+                  "function submissionMessage(referenceNumber, publicRetrievalId) {",
+                  "    return {",
+                  "        meta: {",
+                  "            schemaVersion: 1,",
+                  "            timestamp: new Date().toISOString(),",
+                  "            referenceNumber,",
+                  "            formName: 'Integration test form',",
+                  "            formId: pm.collectionVariables.get('test_form_id'),",
+                  "            formSlug: 'integration-test-form',",
+                  "            status: 'live',",
+                  "            isPreview: false,",
+                  "            notificationEmail: 'integration.tests@defra.gov.uk'",
+                  "        },",
+                  "        data: {",
+                  "            main: { fullName: 'Test Citizen' },",
+                  "            repeaters: {},",
+                  "            files: {}",
+                  "        },",
+                  "        result: {",
+                  "            files: { main: '6f1d2c3b-0000-4000-8000-000000000001', repeaters: {} }",
+                  "        },",
+                  "        publicRetrievalId",
+                  "    };",
+                  "}",
+                  "",
+                  "const publicRetrievalId = pm.variables.replaceIn('{{$guid}}');",
+                  "const message = submissionMessage(pm.collectionVariables.get('dlq_reference'), publicRetrievalId);",
+                  "",
+                  "// The fixed message, to resubmit later",
+                  "pm.collectionVariables.set('dlq_fixed_message', JSON.stringify(message));",
+                  "pm.collectionVariables.set('dlq_retrieval_id', publicRetrievalId);",
+                  "",
+                  "// Without publicRetrievalId the message fails validation, every time",
+                  "delete message.publicRetrievalId;",
+                  "",
+                  "",
+                  "pm.variables.set('sqs_request', JSON.stringify({",
+                  "    QueueUrl: pm.collectionVariables.get('sqsRoot') + '/000000000000/forms_submission',",
+                  "    MessageBody: JSON.stringify(message)",
+                  "}));"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('The queue accepts the message', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().MessageId).to.be.a('string');",
+                  "});",
+                  "",
+                  "pm.collectionVariables.set('dlq_message_id', pm.response.json().MessageId);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-amz-json-1.0"
+              },
+              {
+                "key": "X-Amz-Target",
+                "value": "AmazonSQS.SendMessage"
+              },
+              {
+                "key": "Authorization",
+                "value": "AWS4-HMAC-SHA256 Credential=test/20260101/eu-west-2/sqs/aws4_request, SignedHeaders=host, Signature=integration-test"
+              }
+            ],
+            "url": {
+              "raw": "{{sqsRoot}}/",
+              "host": ["{{sqsRoot}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{sqs_request}}"
+            }
+          }
+        },
+        {
+          "name": "View Dead Letter Queue",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "// Wait between tries of this request",
+                  "if (Number(pm.collectionVariables.get('poll_attempt')) > 0) {",
+                  "    setTimeout(() => {}, 2000);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const attempt = Number(pm.collectionVariables.get('poll_attempt'));",
+                  "const ready = (() => {",
+                  "    return pm.response.code === 200 &&",
+                  "        pm.response.json().messages.some((message) => message.MessageId === pm.collectionVariables.get('dlq_message_id'));",
+                  "})();",
+                  "",
+                  "if (!ready && attempt < 45) {",
+                  "    pm.collectionVariables.set('poll_attempt', attempt + 1);",
+                  "    pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "    pm.collectionVariables.set('poll_attempt', 0);",
+                  "",
+                  "    pm.test('The message the app failed to process is on the dead-letter queue', function () {",
+                  "        pm.response.to.have.status(200);",
+                  "        const ids = pm.response.json().messages.map((message) => message.MessageId);",
+                  "        pm.expect(ids).to.include(pm.collectionVariables.get('dlq_message_id'));",
+                  "    });",
+                  "",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{root}}/admin/deadletter/form-submissions/view?visibilityTimeout=0&waitTimeSeconds=1",
+              "host": ["{{root}}"],
+              "path": ["admin", "deadletter", "form-submissions", "view"],
+              "query": [
+                {
+                  "key": "visibilityTimeout",
+                  "value": "0"
+                },
+                {
+                  "key": "waitTimeSeconds",
+                  "value": "1"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "View Dead Letter Queue - No Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"A request without a token is refused\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{root}}/admin/deadletter/form-submissions/view",
+              "host": ["{{root}}"],
+              "path": ["admin", "deadletter", "form-submissions", "view"]
+            }
+          }
+        },
+        {
+          "name": "View Dead Letter Queue - No Scope",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"A user without the dead-letter-queues scope is refused\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{no_scopes_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{root}}/admin/deadletter/form-submissions/view?visibilityTimeout=0&waitTimeSeconds=0",
+              "host": ["{{root}}"],
+              "path": ["admin", "deadletter", "form-submissions", "view"],
+              "query": [
+                {
+                  "key": "visibilityTimeout",
+                  "value": "0"
+                },
+                {
+                  "key": "waitTimeSeconds",
+                  "value": "0"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "View Dead Letter Queue - Unknown Queue",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"An unknown dead-letter queue is rejected\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{root}}/admin/deadletter/not-a-queue/view",
+              "host": ["{{root}}"],
+              "path": ["admin", "deadletter", "not-a-queue", "view"]
+            }
+          }
+        },
+        {
+          "name": "View Dead Letter Message",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('The dead-letter message is found by its ID', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const { message } = pm.response.json();",
+                  "    pm.expect(message.MessageId).to.eql(pm.collectionVariables.get('dlq_message_id'));",
+                  "    pm.expect(JSON.parse(message.Body).meta.referenceNumber).to.eql(pm.collectionVariables.get('dlq_reference'));",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{root}}/admin/deadletter/form-submissions/view/{{dlq_message_id}}?visibilityTimeout=0",
+              "host": ["{{root}}"],
+              "path": [
+                "admin",
+                "deadletter",
+                "form-submissions",
+                "view",
+                "{{dlq_message_id}}"
+              ],
+              "query": [
+                {
+                  "key": "visibilityTimeout",
+                  "value": "0"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Resubmit Dead Letter Message",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('The fixed message is sent to the submission queue', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().message).to.eql('success');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{root}}/admin/deadletter/form-submissions/resubmit/{{dlq_message_id}}",
+              "host": ["{{root}}"],
+              "path": [
+                "admin",
+                "deadletter",
+                "form-submissions",
+                "resubmit",
+                "{{dlq_message_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"messageJson\": {{dlq_fixed_message}} }"
+            }
+          }
+        },
+        {
+          "name": "Get Resubmitted Submission",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "// Wait between tries of this request",
+                  "if (Number(pm.collectionVariables.get('poll_attempt')) > 0) {",
+                  "    setTimeout(() => {}, 2000);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const attempt = Number(pm.collectionVariables.get('poll_attempt'));",
+                  "const ready = (() => {",
+                  "    return pm.response.code === 200;",
+                  "})();",
+                  "",
+                  "if (!ready && attempt < 30) {",
+                  "    pm.collectionVariables.set('poll_attempt', attempt + 1);",
+                  "    pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "    pm.collectionVariables.set('poll_attempt', 0);",
+                  "",
+                  "    pm.test('The app stores the resubmitted submission', function () {",
+                  "        pm.response.to.have.status(200);",
+                  "        pm.expect(pm.response.json().publicRetrievalId).to.eql(pm.collectionVariables.get('dlq_retrieval_id'));",
+                  "    });",
+                  "",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{root}}/submission/{{dlq_reference}}",
+              "host": ["{{root}}"],
+              "path": ["submission", "{{dlq_reference}}"]
+            }
+          }
+        },
+        {
+          "name": "Delete Dead Letter Message",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('The dead-letter message is deleted', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().message).to.eql('success');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{root}}/admin/deadletter/form-submissions/{{dlq_message_id}}",
+              "host": ["{{root}}"],
+              "path": [
+                "admin",
+                "deadletter",
+                "form-submissions",
+                "{{dlq_message_id}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "View Deleted Dead Letter Message",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"The deleted message is no longer on the queue\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{root}}/admin/deadletter/form-submissions/view/{{dlq_message_id}}?visibilityTimeout=0&waitTimeSeconds=0",
+              "host": ["{{root}}"],
+              "path": [
+                "admin",
+                "deadletter",
+                "form-submissions",
+                "view",
+                "{{dlq_message_id}}"
+              ],
+              "query": [
+                {
+                  "key": "visibilityTimeout",
+                  "value": "0"
+                },
+                {
+                  "key": "waitTimeSeconds",
+                  "value": "0"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Generate Reference Number For Redrive",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('A reference number is generated with the prefix', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const { referenceNumber } = pm.response.json();",
+                  "    pm.expect(referenceNumber).to.match(/^ITR-[A-Z0-9]{3}-[A-Z0-9]{3}$/);",
+                  "    pm.collectionVariables.set('redrive_reference', referenceNumber);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{root}}/submission/generate-reference-number?prefix=ITR",
+              "host": ["{{root}}"],
+              "path": ["submission", "generate-reference-number"],
+              "query": [
+                {
+                  "key": "prefix",
+                  "value": "ITR"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Queue Invalid Submission Message For Redrive",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "",
+                  "",
+                  "// A submission message as forms-runner publishes it, for the test form",
+                  "function submissionMessage(referenceNumber, publicRetrievalId) {",
+                  "    return {",
+                  "        meta: {",
+                  "            schemaVersion: 1,",
+                  "            timestamp: new Date().toISOString(),",
+                  "            referenceNumber,",
+                  "            formName: 'Integration test form',",
+                  "            formId: pm.collectionVariables.get('test_form_id'),",
+                  "            formSlug: 'integration-test-form',",
+                  "            status: 'live',",
+                  "            isPreview: false,",
+                  "            notificationEmail: 'integration.tests@defra.gov.uk'",
+                  "        },",
+                  "        data: {",
+                  "            main: { fullName: 'Test Citizen' },",
+                  "            repeaters: {},",
+                  "            files: {}",
+                  "        },",
+                  "        result: {",
+                  "            files: { main: '6f1d2c3b-0000-4000-8000-000000000001', repeaters: {} }",
+                  "        },",
+                  "        publicRetrievalId",
+                  "    };",
+                  "}",
+                  "",
+                  "const publicRetrievalId = pm.variables.replaceIn('{{$guid}}');",
+                  "const message = submissionMessage(pm.collectionVariables.get('redrive_reference'), publicRetrievalId);",
+                  "",
+                  "// The fixed message, to resubmit later",
+                  "pm.collectionVariables.set('dlq_fixed_message', JSON.stringify(message));",
+                  "pm.collectionVariables.set('dlq_retrieval_id', publicRetrievalId);",
+                  "",
+                  "// Without publicRetrievalId the message fails validation, every time",
+                  "delete message.publicRetrievalId;",
+                  "",
+                  "",
+                  "pm.variables.set('sqs_request', JSON.stringify({",
+                  "    QueueUrl: pm.collectionVariables.get('sqsRoot') + '/000000000000/forms_submission',",
+                  "    MessageBody: JSON.stringify(message)",
+                  "}));"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('The queue accepts the message', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().MessageId).to.be.a('string');",
+                  "});",
+                  "",
+                  "pm.collectionVariables.set('redrive_message_id', pm.response.json().MessageId);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-amz-json-1.0"
+              },
+              {
+                "key": "X-Amz-Target",
+                "value": "AmazonSQS.SendMessage"
+              },
+              {
+                "key": "Authorization",
+                "value": "AWS4-HMAC-SHA256 Credential=test/20260101/eu-west-2/sqs/aws4_request, SignedHeaders=host, Signature=integration-test"
+              }
+            ],
+            "url": {
+              "raw": "{{sqsRoot}}/",
+              "host": ["{{sqsRoot}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{{sqs_request}}"
+            }
+          }
+        },
+        {
+          "name": "View Dead Letter Queue Before Redrive",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "// Wait between tries of this request",
+                  "if (Number(pm.collectionVariables.get('poll_attempt')) > 0) {",
+                  "    setTimeout(() => {}, 2000);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const attempt = Number(pm.collectionVariables.get('poll_attempt'));",
+                  "const ready = (() => {",
+                  "    return pm.response.code === 200 &&",
+                  "        pm.response.json().messages.some((message) => message.MessageId === pm.collectionVariables.get('redrive_message_id'));",
+                  "})();",
+                  "",
+                  "if (!ready && attempt < 45) {",
+                  "    pm.collectionVariables.set('poll_attempt', attempt + 1);",
+                  "    pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "    pm.collectionVariables.set('poll_attempt', 0);",
+                  "",
+                  "    pm.test('The message the app failed to process is on the dead-letter queue', function () {",
+                  "        pm.response.to.have.status(200);",
+                  "        const ids = pm.response.json().messages.map((message) => message.MessageId);",
+                  "        pm.expect(ids).to.include(pm.collectionVariables.get('redrive_message_id'));",
+                  "    });",
+                  "",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{root}}/admin/deadletter/form-submissions/view?visibilityTimeout=0&waitTimeSeconds=1",
+              "host": ["{{root}}"],
+              "path": ["admin", "deadletter", "form-submissions", "view"],
+              "query": [
+                {
+                  "key": "visibilityTimeout",
+                  "value": "0"
+                },
+                {
+                  "key": "waitTimeSeconds",
+                  "value": "1"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Redrive Dead Letter Queue - No Scope",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"A user without the dead-letter-queues scope is refused\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{no_scopes_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{root}}/admin/deadletter/form-submissions/redrive",
+              "host": ["{{root}}"],
+              "path": ["admin", "deadletter", "form-submissions", "redrive"]
+            }
+          }
+        },
+        {
+          "name": "Redrive Dead Letter Queue",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('The redrive starts', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json().message).to.eql('success');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{root}}/admin/deadletter/form-submissions/redrive",
+              "host": ["{{root}}"],
+              "path": ["admin", "deadletter", "form-submissions", "redrive"]
+            }
+          }
+        },
+        {
+          "name": "Check Redrive Task",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "// Wait between tries of this request",
+                  "if (Number(pm.collectionVariables.get('poll_attempt')) > 0) {",
+                  "    setTimeout(() => {}, 2000);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const attempt = Number(pm.collectionVariables.get('poll_attempt'));",
+                  "const ready = (() => {",
+                  "    const results = pm.response.json().Results ?? [];",
+                  "    return results.length > 0 && results[0].Status === 'COMPLETED';",
+                  "})();",
+                  "",
+                  "if (!ready && attempt < 10) {",
+                  "    pm.collectionVariables.set('poll_attempt', attempt + 1);",
+                  "    pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "    pm.collectionVariables.set('poll_attempt', 0);",
+                  "",
+                  "    pm.test('The redrive moves the message back to the submission queue', function () {",
+                  "        pm.response.to.have.status(200);",
+                  "        const [task] = pm.response.json().Results;",
+                  "        pm.expect(task.Status, JSON.stringify(task)).to.eql('COMPLETED');",
+                  "        pm.expect(task.ApproximateNumberOfMessagesMoved).to.be.at.least(1);",
+                  "    });",
+                  "",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-amz-json-1.0"
+              },
+              {
+                "key": "X-Amz-Target",
+                "value": "AmazonSQS.ListMessageMoveTasks"
+              },
+              {
+                "key": "Authorization",
+                "value": "AWS4-HMAC-SHA256 Credential=test/20260101/eu-west-2/sqs/aws4_request, SignedHeaders=host, Signature=integration-test"
+              }
+            ],
+            "url": {
+              "raw": "{{sqsRoot}}/",
+              "host": ["{{sqsRoot}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"SourceArn\": \"arn:aws:sqs:eu-west-2:000000000000:forms_submission-deadletter\" }"
+            }
+          }
+        }
+      ]
     }
   ],
   "auth": {
@@ -668,9 +3407,7 @@
     {
       "listen": "test",
       "script": {
-        "exec": [
-          ""
-        ],
+        "exec": [""],
         "type": "text/javascript"
       }
     }
@@ -707,6 +3444,34 @@
     {
       "key": "orphaned_s3_key",
       "value": ""
+    },
+    {
+      "key": "sqsRoot",
+      "value": "http://localstack_test:4566"
+    },
+    {
+      "key": "test_form_id",
+      "value": "6650a0000000000000000001"
+    },
+    {
+      "key": "other_form_id",
+      "value": "6650a0000000000000000002"
+    },
+    {
+      "key": "citizen_issuer",
+      "value": "http://oidc_citizen:80"
+    },
+    {
+      "key": "citizen_one_sub",
+      "value": "c1712e40-7a1f-4b6e-9d2c-0000000000a1"
+    },
+    {
+      "key": "citizen_one_email",
+      "value": "citizen.one@example.forms.defra.gov.uk"
+    },
+    {
+      "key": "poll_attempt",
+      "value": "0"
     }
   ]
 }
