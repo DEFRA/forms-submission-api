@@ -1,0 +1,38 @@
+{
+  "mappings": [
+    {
+      "name": "forms-entitlement-api: the scopes of the newman service account",
+      "priority": 1,
+      "request": {
+        "method": "GET",
+        "urlPath": "/users/86758ba9-92e7-4287-9751-7705e449688e"
+      },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "entity": {
+            "scopes": ["dead-letter-queues"]
+          }
+        }
+      }
+    },
+    {
+      "name": "forms-entitlement-api: any other user has no scopes",
+      "priority": 10,
+      "request": {
+        "method": "GET",
+        "urlPathPattern": "/users/[^/]+"
+      },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "entity": {
+            "scopes": []
+          }
+        }
+      }
+    }
+  ]
+}

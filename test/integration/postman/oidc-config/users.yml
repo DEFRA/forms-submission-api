@@ -14,3 +14,14 @@
       Value: "true"
     - Type: "preferred_username"
       Value: "newman-service-account"
+# A Defra user whose entitlements have no scopes (see the stubs)
+- SubjectId: "3b0f8a4e-5c1d-4e2a-9f3b-7a6c5d4e3f21"
+  Username: "newman-no-scopes"
+  Password: "newman-mock-password"
+  Claims:
+    - Type: "oid"
+      Value: "3b0f8a4e-5c1d-4e2a-9f3b-7a6c5d4e3f21"
+    - Type: "email"
+      Value: "newman-no-scopes@internal.test"
+    - Type: "name"
+      Value: "Newman No Scopes"

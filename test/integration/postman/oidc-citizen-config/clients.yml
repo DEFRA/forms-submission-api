@@ -1,0 +1,12 @@
+# Stands in for forms-runner asking forms-identity-ui for a citizen's access
+# token to this API
+- ClientId: "newman-citizen-client"
+  ClientSecrets:
+    - "newman-citizen-secret"
+  AllowedGrantTypes: ["password"]
+  RedirectUris: ["http://localhost/dev/null"]
+  AllowedScopes:
+    - "openid"
+    - "email"
+    - "forms-submission-api"
+  AccessTokenType: "Jwt"
