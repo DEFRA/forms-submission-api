@@ -57,4 +57,4 @@ jobs:
         uses: SonarSource/sonarqube-auth-action@v1
 
       - name: SonarCloud Scan
-        uses: SonarSource/sonarqube-scan-action@v8
+        uses: SonarSource/sonarqube-scan-action@v9
